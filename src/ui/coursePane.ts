@@ -12,12 +12,13 @@ import { MUTED } from './palette.ts';
 /** room around a course on its tile (m) */
 const PAD = 900;
 
-/** "14 gates", "11 gates + 3 splashes", "14 gates + landing". */
+/** "14 gates", "11 gates + 3 splashes", "14 gates + landing", "13 gates at night". */
 export function courseContents(id: CourseId): string {
   const gates = buildCourse(id);
   const lanes = gates.filter((g) => g.lane).length;
   const mail = COURSES.find((c) => c.id === id)?.mail;
-  return `${gates.length - lanes} gates${lanes ? ` + ${lanes} splashes` : ''}${mail ? ' + landing' : ''}`;
+  const night = COURSES.find((c) => c.id === id)?.time !== undefined;
+  return `${gates.length - lanes} gates${lanes ? ` + ${lanes} splashes` : ''}${mail ? ' + landing' : ''}${night ? ' at night' : ''}`;
 }
 
 export function parLabel(id: CourseId): string {

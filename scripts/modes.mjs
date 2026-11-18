@@ -96,6 +96,20 @@ const splashLine = r?.metrics.find((m) => m.label === 'Splashes')?.value;
 check(r && r.success && r.title === 'Plaskruta' && r.metrics[1].value === '11 / 11' && splashLine === '3 / 3', `clean run: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
 check(splashes.filter((p) => p.includes('fpm')).length === 3, `three splashes called out: ${splashes.join(' / ')}`);
 
+console.log('\n== ring run on Nordlysruta, at night under the aurora, autopilot');
+await open('rings', '&course=aurora');
+await waitFrames(page, 10);
+const night = await page.evaluate(() => ({ time: window.app.settings.timeOfDay }));
+check(Math.abs(night.time - 23) < 0.1, `flown at 23:00 whatever the menu says (${night.time.toFixed(2)} h)`);
+await page.evaluate(() => window.__icarus.session.autoRings(0));
+shots = 0;
+r = await waitResult(300000, async () => {
+  const h = await page.evaluate(() => window.__icarus.session.hud());
+  if (shots === 0 && h.timerSub?.startsWith('Gate 4')) { shots++; await shot(page, 'mode-aurora-chase'); await page.evaluate(() => window.__icarus.setCameraMode('cockpit')); }
+  else if (shots === 1 && h.timerSub?.startsWith('Gate 9')) { shots++; await shot(page, 'mode-aurora-cockpit'); }
+});
+check(r && r.success && r.title === 'Nordlysruta' && r.metrics[1].value === '13 / 13', `clean run: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
+
 console.log('\n== mail run on Postruta: take off from Hestskar, the gates, land on Vatne, autopilot');
 await open('rings', '&course=mail');
 hud = await page.evaluate(() => window.__icarus.session.hud());

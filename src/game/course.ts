@@ -84,7 +84,7 @@ export function waterSection(x: number, z: number, nx: number, nz: number): { cx
   return { cx: x + nx * mid, cz: z + nz * mid, width: hi - lo };
 }
 
-export type CourseId = 'fjord' | 'summits' | 'islands' | 'gorge' | 'splash' | 'mail';
+export type CourseId = 'fjord' | 'summits' | 'islands' | 'gorge' | 'splash' | 'aurora' | 'mail';
 
 export interface CourseDef {
   id: CourseId;
@@ -96,6 +96,8 @@ export interface CourseDef {
    * landing on `to`, along its heading, graded with the time.
    */
   mail?: { from: StripDef['id']; departure: number; to: StripDef['id'] };
+  /** flown at this time of day (hours), whatever the menu's */
+  time?: number;
 }
 
 export const COURSES: readonly CourseDef[] = [
@@ -107,6 +109,12 @@ export const COURSES: readonly CourseDef[] = [
     id: 'splash',
     name: 'Plaskruta',
     blurb: 'Up the main fjord toward Botn, low over the water, with three splash lanes: gear up, touch down between the buoys, and go again.',
+  },
+  {
+    id: 'aurora',
+    name: 'Nordlysruta',
+    blurb: 'At night under the northern lights: high along the main fjord, level with the summits, the rings glowing in the dark.',
+    time: 23,
   },
   {
     id: 'mail',
@@ -171,6 +179,17 @@ const SPLASH_GATES: readonly [number, number, number][] = [
 const SPLASH_LANES = [2, 6, 10];
 
 /**
+ * Nordlysruta's gates (x, height, z), along the main fjord from its mouth to past the junction, 1170–1380 m
+ * up: 150 m or more over the highest ground within 1.5 km either side, level with the summits, and
+ * below the clouds (base 1550 m). Flown at night, under the aurora.
+ */
+const AURORA_GATES: readonly [number, number, number][] = [
+  [877, 1170, 1615], [2171, 1265, 2150], [3464, 1270, 2685], [4854, 1300, 2560], [6247, 1310, 2416],
+  [7450, 1330, 1728], [8629, 1340, 974], [9919, 1380, 449], [11243, 1380, -8], [12558, 1330, 87],
+  [13867, 1290, 584], [15201, 1300, 814], [16581, 1380, 576],
+];
+
+/**
  * Postruta's gates (x, height, z), from the Hestskar mountain strip (798 m) to the Vatne lake strip
  * (95 m): down across the main fjord's mouth and the coastal plain past Vika, over the bay, south along
  * the peninsula's west coast and round its tip, across the southern fjord and up the channel to the
@@ -222,6 +241,7 @@ export function buildCourse(id: CourseId = 'fjord'): Gate[] {
         : id === 'islands' ? gatesThrough(ISLAND_GATES)
           : id === 'gorge' ? gatesThrough(GORGE_GATES)
             : id === 'splash' ? gatesThrough(SPLASH_GATES, undefined, SPLASH_LANES)
+              : id === 'aurora' ? gatesThrough(AURORA_GATES)
           : id === 'mail' ? gatesThrough(MAIL_GATES, landingPoint(stripIndex('south')))
             : fjordGates();
     cached.set(id, gates);

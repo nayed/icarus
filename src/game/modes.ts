@@ -218,6 +218,11 @@ export class RingRun extends GameMode {
 
   begin(): void {
     const ac = this.app.ac;
+    // a circuit flown at its own time of day (Nordlysruta: at night, under the aurora)
+    if (this.course.time !== undefined) {
+      this.app.settings.timeOfDay = this.course.time;
+      this.app.applySettings();
+    }
     if (this.mail) {
       this.app.startStrip = this.mail.from;
       this.app.startFlight('runway', this.mail.departure);
