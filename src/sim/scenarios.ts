@@ -422,7 +422,7 @@ const SPLASH_AIM = 230;
  * two, looked ahead by 350 m so the climbs and dives start in time. The heading is crabbed into `wind` (the air's velocity, m/s) so the aircraft makes
  * good that track over the ground. Used by the ring tests here and by the in-browser hook.
  */
-export function ringSteer(ac: Aircraft, from: { x: number; y: number; z: number }, g: RingGate, cut = 0, wind = { x: 0, z: 0 }): { heading: number; altitude: number } {
+export function ringSteer(ac: Aircraft, from: { x: number; y: number; z: number }, g: RingGate, cut = 0, wind = { x: 0, z: 0 }): { heading: number; altitude: number; slope: number; onLine: number } {
   const cx = g.x - g.nz * cut;
   const cz = g.z + g.nx * cut;
   const rx = ac.pos.x - cx;
@@ -439,7 +439,8 @@ export function ringSteer(ac: Aircraft, from: { x: number; y: number; z: number 
   const across = wind.x * Math.cos(a) + wind.z * Math.sin(a);
   const crab = (Math.asin(clamp(across / Math.max(ac.vel.length(), 20), -0.6, 0.6)) * 180) / Math.PI;
   const t = clamp(1 - (along - 350) / leg, 0, 1);
-  return { heading: (track - crab + 720) % 360, altitude: from.y + (g.y - from.y) * t };
+  const here = clamp(1 - along / leg, 0, 1);
+  return { heading: (track - crab + 720) % 360, altitude: from.y + (g.y - from.y) * t, slope: (g.y - from.y) / leg, onLine: from.y + (g.y - from.y) * here };
 }
 
 /** A mail run's two ends: off strip `from` along `departure`, then onto strip `to` along its heading (indices into STRIPS). */
@@ -529,7 +530,9 @@ export class RingPilot {
     const slow = !!this.gates[n + 1]?.lane;
     inp.flapNotch = slow ? 1 : 0;
     const s = ringSteer(ac, n ? this.gates[n - 1] : this.start, this.gates[n], this.cut, w);
-    this.ap.update(ac, { ...s, speed: slow ? 36 : 46, maxBank: slow ? 30 : 45 }, t.ias, dt, inp);
+    // down a leg steeper than the altitude hold's 5 m/s: follow its slope over the ground
+    const vs = s.slope < -0.09 ? s.slope * Math.hypot(ac.vel.x, ac.vel.z) + clamp((s.onLine - ac.pos.y) * 0.3, -3, 3) : undefined;
+    this.ap.update(ac, { heading: s.heading, altitude: s.altitude, vs, speed: slow ? 36 : 46, maxBank: slow ? 30 : 45 }, t.ias, dt, inp);
   }
 }
 

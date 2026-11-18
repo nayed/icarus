@@ -105,10 +105,10 @@ await page.evaluate(() => window.__icarus.session.autoRings(0));
 shots = 0;
 r = await waitResult(300000, async () => {
   const h = await page.evaluate(() => window.__icarus.session.hud());
-  if (shots === 0 && h.timerSub?.startsWith('Gate 4')) { shots++; await shot(page, 'mode-aurora-chase'); await page.evaluate(() => window.__icarus.setCameraMode('cockpit')); }
-  else if (shots === 1 && h.timerSub?.startsWith('Gate 9')) { shots++; await shot(page, 'mode-aurora-cockpit'); }
+  if (shots === 0 && h.timerSub?.startsWith('Gate 5')) { shots++; await shot(page, 'mode-aurora-chase'); await page.evaluate(() => window.__icarus.setCameraMode('cockpit')); }
+  else if (shots === 1 && h.timerSub?.startsWith('Gate 10')) { shots++; await shot(page, 'mode-aurora-cockpit'); }
 });
-check(r && r.success && r.title === 'Nordlysruta' && r.metrics[1].value === '13 / 13', `clean run: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
+check(r && r.success && r.title === 'Nordlysruta' && r.metrics[1].value === '17 / 17', `clean run: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
 
 console.log('\n== mail run on Postruta: take off from Hestskar, the gates, land on Vatne, autopilot');
 await open('rings', '&course=mail');

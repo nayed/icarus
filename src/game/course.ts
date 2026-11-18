@@ -98,6 +98,8 @@ export interface CourseDef {
   mail?: { from: StripDef['id']; departure: number; to: StripDef['id'] };
   /** flown at this time of day (hours), whatever the menu's */
   time?: number;
+  /** a tighter par than the gates' length gives (a factor below 1): a circuit where an A takes committed flying */
+  parScale?: number;
 }
 
 export const COURSES: readonly CourseDef[] = [
@@ -113,8 +115,9 @@ export const COURSES: readonly CourseDef[] = [
   {
     id: 'aurora',
     name: 'Nordlysruta',
-    blurb: 'At night under the northern lights: high along the main fjord, level with the summits, the rings glowing in the dark.',
+    blurb: 'At night under the northern lights: dive into the north arm, weave low through the dark, and climb out over the main fjord.',
     time: 23,
+    parScale: 0.83,
   },
   {
     id: 'mail',
@@ -179,14 +182,16 @@ const SPLASH_GATES: readonly [number, number, number][] = [
 const SPLASH_LANES = [2, 6, 10];
 
 /**
- * Nordlysruta's gates (x, height, z), along the main fjord from its mouth to past the junction, 1170–1380 m
- * up: 150 m or more over the highest ground within 1.5 km either side, level with the summits, and
- * below the clouds (base 1550 m). Flown at night, under the aurora.
+ * Nordlysruta's gates (x, height, z), flown at night: from 1080 m over the head of the north arm, down
+ * into it at about 15 % between walls 750–1250 m high, low and weaving through its wide lower reach and
+ * the junction, then west down the main fjord climbing at about 8 % between Hestskar's walls, to 560 m
+ * over its mouth, facing the open sea.
  */
 const AURORA_GATES: readonly [number, number, number][] = [
-  [877, 1170, 1615], [2171, 1265, 2150], [3464, 1270, 2685], [4854, 1300, 2560], [6247, 1310, 2416],
-  [7450, 1330, 1728], [8629, 1340, 974], [9919, 1380, 449], [11243, 1380, -8], [12558, 1330, 87],
-  [13867, 1290, 584], [15201, 1300, 814], [16581, 1380, 576],
+  [13334, 1080, -8734], [12943, 900, -7599], [12362, 740, -6607], [11701, 560, -5605], [11048, 410, -4787],
+  [10548, 240, -3680], [10205, 80, -2530], [9826, 65, -1551], [10342, 60, -573], [9520, 60, -48],
+  [9302, 65, 818], [8189, 80, 1359], [7161, 175, 2071], [6003, 275, 2755], [4745, 375, 2750],
+  [3449, 470, 2782], [2291, 560, 2311],
 ];
 
 /**
@@ -255,8 +260,8 @@ export function buildCourse(id: CourseId = 'fjord'): Gate[] {
  */
 export function parFor(id: CourseId): number {
   const gates = buildCourse(id);
-  const mail = courseDef(id).mail;
-  if (!mail) return coursePar(gates);
+  const { mail, parScale = 1 } = courseDef(id);
+  if (!mail) return Math.round(coursePar(gates) * parScale);
   const g = gates[gates.length - 1];
   const p = landingPoint(stripIndex(mail.to));
   return coursePar(gates) + Math.round(Math.hypot(p.x - g.x, p.z - g.z) / 33);

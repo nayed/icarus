@@ -189,7 +189,7 @@ export class RingRun extends GameMode {
   readonly gates: Gate[] = buildCourse(this.course.id);
   readonly par = parFor(this.course.id);
   /** the par from the first gate to the last (a mail run's par also has the final in it) */
-  private readonly gatesPar = coursePar(this.gates);
+  private readonly gatesPar = this.course.mail ? coursePar(this.gates) : this.par;
   readonly penalty = 5;
   /** a mail run's ends, as indices into STRIPS (read by the autopilot hook) */
   readonly mail = this.course.mail ? { from: stripIndex(this.course.mail.from), departure: this.course.mail.departure, to: stripIndex(this.course.mail.to) } : null;

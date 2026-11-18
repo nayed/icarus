@@ -125,10 +125,13 @@ Menu: Enter flies; Esc on the results card goes back to the menu.
     a touchdown harder than 600 fpm 5 s; gear down on the water flips the aircraft. The par allows
     30 s for each lane (slowing down, the touchdown, speeding up again). The HUD points at a lane's
     near end (SPLASH), then once touched down at its far end (GO).
-  - Nordlysruta (par 5:33): flown at 23:00 whatever the menu's time of day (the sun 22° down, the
-    aurora at full strength from 21:00), 13 gates along the main fjord from its mouth to past the
-    junction, 1170–1380 m up: 150 m or more over the highest ground within 1.5 km either side, level
-    with the summits, below the clouds. The pause screen's time slider still changes it mid-flight.
+  - Nordlysruta (par 5:11): flown at 23:00 whatever the menu's time of day (the sun 22° down, the
+    aurora at full strength from 21:00; the pause screen's time slider still changes it mid-flight).
+    17 gates: from 1080 m over the head of the north arm, down into it at about 15 % between walls
+    750–1250 m high; low (60–65 m) and weaving up to 250 m either side through its wide lower reach
+    and the junction; then west down the main fjord, climbing at about 8 % between Hestskar's walls,
+    to 560 m over its mouth. Its par is tightened (`parScale` 0.83): an A takes committed flying.
+    The autopilot follows the slope on legs steeper than its 5 m/s altitude hold allows.
   - Postruta (par 7:12), the mail run: it starts on the Hestskar mountain strip (798 m), taking off
     along 240°, and ends with a landing on the Vatne lake strip (95 m). The gates go down across the
     main fjord's mouth and the coastal plain past Vika, over the bay, along the peninsula's west coast,
@@ -245,7 +248,7 @@ grow on a strip, within 35 m of it or 250 m past its ends.
 - Modes:
   - autopilot ring runs 14/14: Fjordruta (B, 5:20.1), Tinderunden (A, 5:38.7), Holmeleia (B, 5:53.3),
     Gjelet (B, 3:12.0), Plaskruta (A, 6:31.6, three splashes at 156–169 fpm),
-    Nordlysruta (A, 6:00.7); the mail run Postruta from take-off to landing (A, 7:13.0, landing 81); in the
+    Nordlysruta (B, 5:59.1); the mail run Postruta from take-off to landing (A, 7:13.0, landing 81); in the
     unit tests the autopilot also flies each one clean with each flight model, in 4 and 10 m/s winds
     (Postruta lands in 6 m/s straight across the strip rather than 10)
   - the first clean run on a circuit is kept as its best (the results card says so), a slower one
