@@ -11,7 +11,7 @@ export interface Metric {
 }
 
 export interface ModeResult {
-  mode: 'rings' | 'landing' | 'free';
+  mode: 'rings' | 'landing' | 'search' | 'free';
   title: string;
   grade: Grade;
   /** headline number (time or score) */
@@ -21,7 +21,7 @@ export interface ModeResult {
   success: boolean;
   /** 0..100, what the grade was read from */
   score: number;
-  /** a ring run: the circuit's best run in this browser (this one, if it is new) */
+  /** a ring run or a search: its best run in this browser (this one, if it is new) */
   best?: { seconds: number; grade: Grade; isNew: boolean };
 }
 
@@ -201,6 +201,65 @@ export function gradeMail(m: MailInput): ModeResult {
       sink,
       touchdown,
       rollout,
+    ],
+  };
+}
+
+export interface SearchInput {
+  /** the search's name (the result card's title) */
+  search: string;
+  /** from the start to the pickup, or to the end (s) */
+  time: number;
+  /** when they were found (s), or -1 */
+  foundAt: number;
+  pickedUp: boolean;
+  par: number;
+  /** the last touchdown on the water before the pickup: sink rate (m/s, positive down), bank (deg), bounces after it */
+  sinkRate: number;
+  bank: number;
+  bounces: number;
+  crashed: boolean;
+  crashReason: string;
+}
+
+/**
+ * A search: half the time against par (gentler than a ring run's: where they are is luck), half the
+ * touchdown on the water before the pickup (the sink rate, wings level, no bounces), as a mail run.
+ * Not picked up (not found, or found and left) or a crash is an F.
+ */
+export function gradeSearch(s: SearchInput): ModeResult {
+  const ratio = s.time / s.par;
+  const timeS = curve(ratio, [[0.8, 100], [1.0, 92], [1.3, 80], [1.7, 64], [2.2, 46], [3, 22], [4, 0]]);
+  const fpm = s.sinkRate * 196.85;
+  const sinkS = curve(fpm, [[0, 100], [180, 100], [350, 85], [500, 65], [700, 40], [900, 15], [1200, 0]]);
+  const bankS = curve(Math.abs(s.bank), [[0, 100], [2, 100], [5, 70], [9, 30], [14, 0]]);
+  const landS = Math.max(0, sinkS * 0.75 + bankS * 0.25 - s.bounces * 12);
+  const done = s.pickedUp && !s.crashed;
+  const score = done ? Math.max(0, Math.round(timeS * 0.5 + landS * 0.5)) : 0;
+  const grade: Grade = done ? gradeFromScore(score) : 'F';
+  const subtitle = s.crashed
+    ? s.crashReason
+    : !s.pickedUp
+      ? s.foundAt >= 0 ? 'Found, but not picked up' : 'Not found'
+      : s.bounces > 0
+        ? `Picked up, after ${s.bounces} bounce${s.bounces > 1 ? 's' : ''}`
+        : score >= 80
+          ? 'Picked up: a clean rescue'
+          : 'Picked up';
+  return {
+    mode: 'search',
+    title: s.search,
+    score,
+    grade,
+    headline: done ? formatTime(s.time) : 'DNF',
+    subtitle,
+    success: done,
+    metrics: [
+      { label: 'Search time', value: formatTime(s.time), score: done ? Math.min(1, s.par / Math.max(s.time, 1)) : 0 },
+      { label: 'Found after', value: s.foundAt >= 0 ? formatTime(s.foundAt) : 'not found', score: s.foundAt >= 0 ? Math.min(1, (s.par * 0.6) / Math.max(s.foundAt, 1)) : 0 },
+      { label: 'Touchdown', value: done ? `${Math.round(fpm)} fpm` : '—', score: done ? sinkS / 100 : 0 },
+      { label: 'Wings level', value: done ? `${Math.abs(s.bank).toFixed(1)}°` : '—', score: done ? bankS / 100 : 0 },
+      { label: 'Par', value: formatTime(s.par), score: done ? Math.min(1, s.par / Math.max(s.time, 1)) : 0 },
     ],
   };
 }

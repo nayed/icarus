@@ -610,3 +610,336 @@ export function ringRun(model: FlightModel, gates: readonly RingGate[], start: {
   const hardest = Math.max(0, ...[...touched.values()].map((t) => t.sinkRate * 196.85));
   return { passed, missed: next - passed, misses, worst, seconds: seconds || steps * SIM_DT, minAgl, splashes, long, hardest, crashed: r.ac.crashed, crashReason: r.ac.crashReason, landing: mail ? pilot.approach!.result(r.ac, r.env) : null };
 }
+
+/** What the search autopilot needs of a search's spot (src/game/search.ts). */
+export interface SearchLanding {
+  /** the boat or kayak, or the tent */
+  x: number;
+  z: number;
+  pickup: { x: number; z: number };
+  /** the landing line's point abeam the pickup, and its heading */
+  landing: { x: number; z: number; heading: number };
+}
+
+/** How the search autopilot flies (PATTERN in src/game/search.ts, whose spots allow it). */
+export interface SearchPattern {
+  touchdown: number;
+  turn: number;
+  cruise: number;
+  ceiling: number;
+}
+
+/** All the ground within `side` of the straight line from a to b lower than `ceiling`, every 50 m. */
+function clearLine(ax: number, az: number, bx: number, bz: number, ceiling: number, side = 150): boolean {
+  const l = Math.hypot(bx - ax, bz - az);
+  if (l < 1) return true;
+  const nx = -(bz - az) / l;
+  const nz = (bx - ax) / l;
+  const n = Math.ceil(l / 50);
+  for (let i = 0; i <= n; i++) {
+    const x = ax + ((bx - ax) * i) / n;
+    const z = az + ((bz - az) * i) / n;
+    for (const b of [0, -side, side]) if (terrainHeight(x + nx * b, z + nz * b, 6) > ceiling) return false;
+  }
+  return true;
+}
+
+/** Water at least 1.5 m deep all the way from (x0, z0) to (x1, z1), 10 m either side, every 10 m. */
+function openWaterTo(x0: number, z0: number, x1: number, z1: number): boolean {
+  const l = Math.hypot(x1 - x0, z1 - z0);
+  const n = Math.max(1, Math.ceil(l / 10));
+  const nx = l ? -(z1 - z0) / l : 0;
+  const nz = l ? (x1 - x0) / l : 0;
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n;
+    const z = z0 + ((z1 - z0) * i) / n;
+    for (const b of [0, -10, 10]) if (terrainHeight(x + nx * b, z + nz * b, 8) > -1.5) return false;
+  }
+  return true;
+}
+
+/**
+ * A way from `from` to `to` over ground lower than `ceiling`: straight if it is clear, else the
+ * shortest way on a 150 m grid around them (Dijkstra, eight neighbours), its corners cut wherever the
+ * straight line is clear. The waypoints after `from`, ending with `to` (just `to` if there is no way).
+ */
+export function lowWay(from: { x: number; z: number }, to: { x: number; z: number }, ceiling: number): { x: number; z: number }[] {
+  if (clearLine(from.x, from.z, to.x, to.z, ceiling)) return [to];
+  const cell = 150;
+  const pad = 5000;
+  const x0 = Math.min(from.x, to.x) - pad;
+  const z0 = Math.min(from.z, to.z) - pad;
+  const cols = Math.ceil((Math.max(from.x, to.x) + pad - x0) / cell) + 1;
+  const rows = Math.ceil((Math.max(from.z, to.z) + pad - z0) / cell) + 1;
+  const free = new Uint8Array(cols * rows);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const x = x0 + i * cell;
+      const z = z0 + j * cell;
+      let top = terrainHeight(x, z, 6);
+      for (const [ox, oz] of [[-75, -75], [75, -75], [-75, 75], [75, 75]]) top = Math.max(top, terrainHeight(x + ox, z + oz, 6));
+      free[j * cols + i] = top < ceiling ? 1 : 0;
+    }
+  }
+  const at = (p: { x: number; z: number }) => clamp(Math.round((p.z - z0) / cell), 0, rows - 1) * cols + clamp(Math.round((p.x - x0) / cell), 0, cols - 1);
+  const start = at(from);
+  const goal = at(to);
+  free[start] = free[goal] = 1;
+  const dist = new Float64Array(cols * rows).fill(Infinity);
+  const prev = new Int32Array(cols * rows).fill(-1);
+  // a binary heap of [distance, cell]
+  const heap: [number, number][] = [];
+  const push = (d: number, c: number) => {
+    heap.push([d, c]);
+    for (let k = heap.length - 1; k > 0; ) {
+      const p = (k - 1) >> 1;
+      if (heap[p][0] <= heap[k][0]) break;
+      [heap[p], heap[k]] = [heap[k], heap[p]];
+      k = p;
+    }
+  };
+  const pop = (): [number, number] => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let k = 0; ; ) {
+        const l = 2 * k + 1;
+        const r = l + 1;
+        let m = k;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === k) break;
+        [heap[m], heap[k]] = [heap[k], heap[m]];
+        k = m;
+      }
+    }
+    return top;
+  };
+  dist[start] = 0;
+  push(0, start);
+  while (heap.length) {
+    const [d, c] = pop();
+    if (c === goal) break;
+    if (d > dist[c]) continue;
+    const ci = c % cols;
+    const cj = (c - ci) / cols;
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        const i = ci + di;
+        const j = cj + dj;
+        if ((!di && !dj) || i < 0 || j < 0 || i >= cols || j >= rows || !free[j * cols + i]) continue;
+        const nd = d + (di && dj ? Math.SQRT2 : 1);
+        if (nd < dist[j * cols + i]) {
+          dist[j * cols + i] = nd;
+          prev[j * cols + i] = c;
+          push(nd, j * cols + i);
+        }
+      }
+    }
+  }
+  if (prev[goal] < 0) return [to];
+  const cells: { x: number; z: number }[] = [];
+  for (let c = goal; c >= 0 && c !== start; c = prev[c]) cells.unshift({ x: x0 + (c % cols) * cell, z: z0 + Math.floor(c / cols) * cell });
+  cells[cells.length - 1] = to;
+  // cut the corners: from each point, on to the furthest one in clear sight
+  const way: { x: number; z: number }[] = [];
+  let here = from;
+  for (let k = 0; k < cells.length; ) {
+    let far = k;
+    for (let m = cells.length - 1; m > k; m--) {
+      if (clearLine(here.x, here.z, cells[m].x, cells[m].z, ceiling, 100)) {
+        far = m;
+        break;
+      }
+    }
+    way.push(cells[far]);
+    here = cells[far];
+    k = far + 1;
+  }
+  return way;
+}
+
+/**
+ * The autopilot on a search, knowing where they are (`pattern`: PATTERN in src/game/search.ts): along
+ * a way over low ground (lowWay) to where the final begins, `pattern.turn` before its aim point; round
+ * onto the line there (ringSteer), down a 3.5° final, then settling onto the water at 0.8 m/s with
+ * power on (as onto a splash lane) about `pattern.touchdown` before abeam the pickup; power off to a
+ * stop, then a taxi to the pickup, idling the last of the way. Used by the search tests here and by
+ * the in-browser hook.
+ */
+export class SearchPilot {
+  phase: 'out' | 'turn' | 'final' | 'rollout' | 'taxi' = 'out';
+  touchdown: Touchdown | null = null;
+  readonly spot: SearchLanding;
+  private readonly pattern: SearchPattern;
+  private readonly ap = new Autopilot();
+  private readonly w = new THREE.Vector3();
+  private readonly d: readonly [number, number];
+  /** the aim point, where the final begins (on the line, `turn` before the aim point), and 1 km on */
+  private readonly aim: RingGate;
+  private readonly turnAt: { x: number; y: number; z: number };
+  private readonly onFinal: RingGate;
+  private way: { x: number; z: number }[] | null = null;
+  private wayFrom = { x: 0, y: 0, z: 0 };
+  /** taxiing: back at the landing line abeam the pickup */
+  private abeam = false;
+  private floorAt = -1e9;
+  private floor = 0;
+
+  constructor(spot: SearchLanding, pattern: SearchPattern) {
+    this.spot = spot;
+    this.pattern = pattern;
+    const { landing } = spot;
+    this.d = headingDir(landing.heading);
+    const [dx, dz] = this.d;
+    const gs = Math.tan((3.5 * Math.PI) / 180);
+    const ax = landing.x - dx * pattern.touchdown;
+    const az = landing.z - dz * pattern.touchdown;
+    this.aim = { x: ax, y: 0, z: az, nx: dx, nz: dz, radius: 30 };
+    this.turnAt = { x: ax - dx * pattern.turn, y: pattern.cruise, z: az - dz * pattern.turn };
+    const on = pattern.turn - 1000;
+    this.onFinal = { x: ax - dx * on, y: on * gs, z: az - dz * on, nx: dx, nz: dz, radius: 30 };
+  }
+
+  onTouchdown(t: Touchdown): void {
+    if (this.phase === 'final' && t.onWater) {
+      this.touchdown = t;
+      this.phase = 'rollout';
+    }
+  }
+
+  /** The highest ground (or water) up to 2 km ahead along the track, 150 m either side. */
+  private ahead(ac: Aircraft): number {
+    const v = Math.hypot(ac.vel.x, ac.vel.z) || 1;
+    const fx = ac.vel.x / v;
+    const fz = ac.vel.z / v;
+    let floor = 0;
+    for (let a = 0; a <= 2000; a += 100) for (const b of [0, -150, 150]) floor = Math.max(floor, terrainHeight(ac.pos.x + fx * a - fz * b, ac.pos.z + fz * a + fx * b, 6));
+    return floor;
+  }
+
+  update(ac: Aircraft, env: WorldEnv, inp: PilotInput, dt: number): void {
+    const t = ac.telemetry(env);
+    const heading = (h: number) => ((((h - t.heading) % 360) + 540) % 360) - 180;
+    if (this.phase === 'taxi') {
+      // straight to the pickup over open water, else back to the landing line abeam it first (the
+      // water from there to it is open); a little power and the rudder in the slipstream, then idle
+      // (it creeps at about 4.5 m/s)
+      const { pickup, landing } = this.spot;
+      if (!this.abeam && (Math.hypot(ac.pos.x - landing.x, ac.pos.z - landing.z) < 40 || openWaterTo(ac.pos.x, ac.pos.z, pickup.x, pickup.z))) this.abeam = true;
+      const to = this.abeam ? pickup : landing;
+      const dx = to.x - ac.pos.x;
+      const dz = to.z - ac.pos.z;
+      const d = Math.hypot(dx, dz);
+      Object.assign(inp, { brake: 0, pitch: 0, flapNotch: 0, throttle: !this.abeam || d > 150 ? 0.2 : 0 });
+      inp.roll = clamp(-t.bank * 0.05, -1, 1);
+      inp.yaw = clamp(heading((Math.atan2(dx, -dz) * 180) / Math.PI) * 0.05 + ac.omega.y * 1.5, -1, 1);
+      return;
+    }
+    if (this.phase === 'rollout') {
+      // the power eased off over two seconds and the flaps up after them (cutting both at once drops
+      // the nose and the floats dig in and skip), the bows held up, straight on until slow
+      const ts = ac.time - (this.touchdown?.time ?? ac.time);
+      Object.assign(inp, { throttle: Math.max(0, 0.4 - 0.2 * ts), brake: 0, flapNotch: ts < 2.5 ? 2 : 0 });
+      inp.roll = clamp(-t.bank * 0.05, -1, 1);
+      inp.pitch = clamp((5 - t.pitch) * 0.15 - ac.omega.x * 0.8, -1, 1);
+      inp.yaw = clamp(heading(this.spot.landing.heading) * 0.04 + ac.omega.y * 1.5, -1, 1);
+      if (Math.hypot(ac.vel.x, ac.vel.z) < 6) this.phase = 'taxi';
+      return;
+    }
+    const w = env.wind(ac.pos.x, ac.pos.y, ac.pos.z, ac.time, this.w);
+    if (this.phase === 'final') {
+      // the 3.5° path to the aim point, then settling onto the water with power on (no flare to a stop)
+      const s = ringSteer(ac, this.onFinal, this.aim, 0, w);
+      const toAim = (this.aim.x - ac.pos.x) * this.aim.nx + (this.aim.z - ac.pos.z) * this.aim.nz;
+      const gs = Math.tan((3.5 * Math.PI) / 180);
+      const vs = t.agl > 5 ? -31 * gs + clamp((Math.max(toAim, 0) * gs - t.agl) * 0.25, -2, 2) : -0.8;
+      Object.assign(inp, { flapNotch: 2, gearDown: false });
+      this.ap.update(ac, { heading: s.heading, vs, speed: 31, maxBank: 20 }, t.ias, dt, inp);
+      return;
+    }
+    if (ac.time - this.floorAt > 0.5) {
+      this.floorAt = ac.time;
+      this.floor = this.ahead(ac);
+    }
+    if (this.phase === 'out') {
+      if (!this.way) {
+        this.wayFrom = { x: ac.pos.x, y: ac.pos.y, z: ac.pos.z };
+        this.way = lowWay(ac.pos, this.turnAt, this.pattern.ceiling);
+      }
+      const to = this.way[0];
+      const l = Math.hypot(to.x - this.wayFrom.x, to.z - this.wayFrom.z) || 1;
+      const gate: RingGate = { x: to.x, y: this.pattern.cruise, z: to.z, nx: (to.x - this.wayFrom.x) / l, nz: (to.z - this.wayFrom.z) / l, radius: 30 };
+      const s = ringSteer(ac, this.wayFrom, gate, 0, w);
+      Object.assign(inp, { flapNotch: 0, gearDown: false });
+      this.ap.update(ac, { heading: s.heading, altitude: Math.max(this.pattern.cruise, this.floor + 120), speed: 46, maxBank: 35 }, t.ias, dt, inp);
+      const along = (gate.x - ac.pos.x) * gate.nx + (gate.z - ac.pos.z) * gate.nz;
+      if (along < 250) {
+        this.wayFrom = { x: to.x, y: this.pattern.cruise, z: to.z };
+        this.way.shift();
+        if (!this.way.length) this.phase = 'turn';
+      }
+      return;
+    }
+    // round onto the line, slowing with a notch of flap, down towards the final's height
+    const s = ringSteer(ac, this.turnAt, this.onFinal, 0, w);
+    Object.assign(inp, { flapNotch: 1, gearDown: false });
+    this.ap.update(ac, { heading: s.heading, altitude: Math.max(s.altitude, this.floor + 60), speed: 36, maxBank: 40 }, t.ias, dt, inp);
+    const along = (this.onFinal.x - ac.pos.x) * this.onFinal.nx + (this.onFinal.z - ac.pos.z) * this.onFinal.nz;
+    if (along < 100) this.phase = 'final';
+  }
+}
+
+/**
+ * The autopilot on a search (SearchPilot) from `start` as the search places it (AIR_SPEED, 62 %
+ * power, gear up, flaps up), until they are picked up as the search mode counts it: on the water
+ * within `rules.pickup.radius` of the pickup, slower than `rules.pickup.speed`, for a second. `found`
+ * is when it first came within `rules.found.radius` across and `rules.found.height` above them (s);
+ * `touchdownFpm` the touchdown on the water; `minAgl` the lowest it flew before the final.
+ */
+export function searchRun(
+  model: FlightModel,
+  start: { x: number; y: number; z: number; heading: number },
+  spot: SearchLanding,
+  wind: { from: number; speed: number },
+  rules: { pattern: SearchPattern; found: { radius: number; height: number }; pickup: { radius: number; speed: number }; lostY?: number },
+  limit = 900,
+): { found: number; pickedUp: number; touchdownFpm: number; minAgl: number; crashed: boolean; crashReason: string; phase: string; distance: number } {
+  const r = makeRig(model);
+  r.env.setWind(wind.from, wind.speed);
+  placeInAir(r.ac, r.env, start, AIR_SPEED);
+  r.ac.configure(false, 0);
+  Object.assign(r.inp, { throttle: 0.62, gearDown: false, flapNotch: 0 });
+  const pilot = new SearchPilot(spot, rules.pattern);
+  let touchdownFpm = 0;
+  r.ac.onTouchdown = (t) => {
+    if (t.onWater) touchdownFpm = t.sinkRate * 196.85;
+    pilot.onTouchdown(t);
+  };
+  let found = -1;
+  let picked = -1;
+  let alongside = 0;
+  let minAgl = Infinity;
+  const lostY = rules.lostY ?? 0;
+  const n = Math.round(limit / SIM_DT);
+  for (let i = 0; i < n && !r.ac.crashed; i++) {
+    r.env.follow(r.ac.pos.x, r.ac.pos.z);
+    pilot.update(r.ac, r.env, r.inp, SIM_DT);
+    r.ac.step(SIM_DT, r.inp, r.env);
+    const p = r.ac.pos;
+    const now = (i + 1) * SIM_DT;
+    if (pilot.phase === 'out' || pilot.phase === 'turn') minAgl = Math.min(minAgl, r.ac.telemetry(r.env).agl);
+    if (found < 0 && Math.hypot(p.x - spot.x, p.z - spot.z) < rules.found.radius && p.y - lostY < rules.found.height) found = now;
+    const afloat = r.ac.keelInWater > 0 && r.ac.wheelsOnGround === 0;
+    const slow = Math.hypot(r.ac.vel.x, r.ac.vel.z) < rules.pickup.speed;
+    alongside = afloat && slow && Math.hypot(p.x - spot.pickup.x, p.z - spot.pickup.z) < rules.pickup.radius ? alongside + SIM_DT : 0;
+    if (alongside > 1) {
+      picked = now;
+      if (found < 0) found = now;
+      break;
+    }
+  }
+  const p = r.ac.pos;
+  return { found, pickedUp: picked, touchdownFpm, minAgl, crashed: r.ac.crashed, crashReason: r.ac.crashReason, phase: pilot.phase, distance: Math.hypot(p.x - spot.pickup.x, p.z - spot.pickup.z) };
+}
