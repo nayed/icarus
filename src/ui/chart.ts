@@ -3,7 +3,8 @@
 import { STRIPS, headingDir } from '../world/params.ts';
 import type { WorldMap } from '../render/worldMap.ts';
 import type { Gate } from '../game/course.ts';
-import { ACC, ALERT_RGB, INK, FONT } from './palette.ts';
+import type { SearchArea } from '../game/search.ts';
+import { ACC, ACC_RGB, ALERT_RGB, INK, FONT } from './palette.ts';
 
 /** How the world is laid onto the canvas. */
 export interface ChartView {
@@ -18,13 +19,15 @@ export interface ChartView {
   up: number;
 }
 
-/** What a game mode adds to the map: the course with each gate's state, or the strip to land on. */
+/** What a game mode adds to the map: the course with each gate's state, the strip to land on, or the search's circle. */
 export interface ModeMap {
   gates?: readonly Gate[];
   /** per gate: 0 ahead, 1 next, 2 passed, 3 missed */
   gateStates?: readonly number[];
   /** index into STRIPS */
   strip?: number;
+  /** the search area, and where they are once found */
+  search?: { area: SearchArea; found?: { x: number; z: number } };
 }
 
 /** Canvas position of the world point (x, z). */
@@ -165,6 +168,40 @@ export function drawGates(c: CanvasRenderingContext2D, v: ChartView, gates: read
     }
     if (labels) label(c, String(k + 1), x, y - half - (st === 1 ? 14 : 10), 12, st === 1 ? ACC : INK);
   });
+  c.restore();
+}
+
+/** The search area: a dashed circle, faintly filled; once they are found, a ringed dot where they are. */
+export function drawSearch(c: CanvasRenderingContext2D, v: ChartView, s: NonNullable<ModeMap['search']>, labels = false): void {
+  const [x, y] = toScreen(v, s.area.x, s.area.z);
+  const r = s.area.r * v.scale;
+  c.save();
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fillStyle = `rgba(${ACC_RGB},0.08)`;
+  c.fill();
+  c.setLineDash([6, 5]);
+  c.strokeStyle = `rgba(${ACC_RGB},0.85)`;
+  c.lineWidth = 1.6;
+  c.stroke();
+  c.setLineDash([]);
+  if (labels && !s.found) label(c, 'SEARCH AREA', x, y - r - 12, 12, ACC);
+  if (s.found) {
+    const [fx, fy] = toScreen(v, s.found.x, s.found.z);
+    c.beginPath();
+    c.arc(fx, fy, 7, 0, Math.PI * 2);
+    c.strokeStyle = 'rgba(6,8,11,0.8)';
+    c.lineWidth = 4;
+    c.stroke();
+    c.strokeStyle = ACC;
+    c.lineWidth = 2;
+    c.stroke();
+    c.beginPath();
+    c.arc(fx, fy, 2.5, 0, Math.PI * 2);
+    c.fillStyle = ACC;
+    c.fill();
+    if (labels) label(c, 'FOUND', fx, fy - 18, 12, ACC);
+  }
   c.restore();
 }
 

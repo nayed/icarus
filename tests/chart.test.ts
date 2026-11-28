@@ -5,6 +5,7 @@ import { MAP_EXTENT, MAP_HOME, MAP_TEXEL, mapCovers, mapRegionAround } from '../
 import { FJORDS, RELIEF_FJORDS, START_BOX, STRIPS } from '../src/world/params.ts';
 import { approachStart } from '../src/sim/scenarios.ts';
 import { COURSES, buildCourse, courseStart } from '../src/game/course.ts';
+import { SEARCHES } from '../src/game/search.ts';
 
 const DEG = Math.PI / 180;
 const view = (up: number): ChartView => ({ sx: 100, sy: 100, wx: 5000, wz: -2000, scale: 0.02, up: up * DEG });
@@ -65,7 +66,7 @@ describe('map region', () => {
     expect(mapCovers(r.x0, r.z0, 0, -MAP_EXTENT)).toBe(false);
   });
 
-  it('the first map covers the main fjord, every strip, the circuits and every start point, and shows every fjord', () => {
+  it('the first map covers the main fjord, every strip, the circuits, the searches and every start point, and shows every fjord', () => {
     const home = mapRegionAround(MAP_HOME[0], MAP_HOME[1]);
     // the other fjords reach towards the edges: they only have to be on the map
     for (const f of FJORDS.slice(RELIEF_FJORDS)) for (const [x, z] of f.points) expect(mapCovers(home.x0, home.z0, x, z, 0), `(${x}, ${z})`).toBe(true);
@@ -84,6 +85,11 @@ describe('map region', () => {
     for (const c of COURSES) {
       const gates = buildCourse(c.id);
       for (const g of [...gates, courseStart(gates)]) expect(mapCovers(home.x0, home.z0, g.x, g.z, 1500), `${c.name} (${g.x}, ${g.z})`).toBe(true);
+    }
+    // the searches' circles and starts: their tiles too
+    for (const sd of SEARCHES.filter((x) => !x.random)) {
+      const { area, start } = sd;
+      for (const [x, z] of [[area.x - area.r, area.z - area.r], [area.x + area.r, area.z + area.r], [start.x, start.z]]) expect(mapCovers(home.x0, home.z0, x, z, 1500), `${sd.name} (${x}, ${z})`).toBe(true);
     }
     // random starts (on the water, in the air): at least the HUD map's range (4 km) inside the first map
     const B = START_BOX;

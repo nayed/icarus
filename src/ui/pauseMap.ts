@@ -4,7 +4,7 @@
 // from the aircraft to the point under the cursor, or else to the current goal.
 import type { App } from '../app.ts';
 import {
-  drawTerrain, drawStrips, drawGates, drawAircraft, label, toScreen, toWorld, rangeAndBearing, scaleBarLength, type ChartView, type ModeMap,
+  drawTerrain, drawStrips, drawGates, drawSearch, drawAircraft, label, toScreen, toWorld, rangeAndBearing, scaleBarLength, type ChartView, type ModeMap,
 } from './chart.ts';
 import { STRIPS, headingDir } from '../world/params.ts';
 import { ACC, ACC_RGB, INK, MUTED } from './palette.ts';
@@ -175,6 +175,7 @@ export class PauseMap {
       label(c, STRIP_LABELS[i], x - d[1] * 16, y + d[0] * 16, 12, i === mm?.strip ? ACC : INK, 'left');
     });
     if (mm?.gates && mm.gateStates) drawGates(c, v, mm.gates, mm.gateStates, true);
+    if (mm?.search) drawSearch(c, v, mm.search, true);
     const p = this.app.ac.pos;
     const [ax, ay] = toScreen(v, p.x, p.z);
     // a soft ring makes the aircraft easy to find on a wide chart
@@ -189,13 +190,19 @@ export class PauseMap {
     this.readout.textContent = this.hover ? `${rangeAndBearing(p.x, p.z, this.hover[0], this.hover[1])} from the aircraft` : this.goal();
   }
 
-  /** The current goal from the aircraft: the next gate, the strip to land on, or the nearest strip. */
+  /** The current goal from the aircraft: the next gate, the strip to land on, the search area or the found, or the nearest strip. */
   private goal(): string {
     const p = this.app.ac.pos;
     const mm = this.app.session?.hud().map;
     if (mm?.gates && mm.gateStates) {
       const k = mm.gateStates.indexOf(1);
       if (k >= 0) return `Gate ${k + 1} · ${rangeAndBearing(p.x, p.z, mm.gates[k].x, mm.gates[k].z)}`;
+    }
+    if (mm?.search) {
+      const { area, found } = mm.search;
+      if (found) return `Found · ${rangeAndBearing(p.x, p.z, found.x, found.z)}`;
+      if (Math.hypot(p.x - area.x, p.z - area.z) > area.r) return `Search area · ${rangeAndBearing(p.x, p.z, area.x, area.z)}`;
+      return 'In the search area';
     }
     let i = mm?.strip ?? -1;
     if (i < 0) {

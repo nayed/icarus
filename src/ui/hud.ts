@@ -7,7 +7,7 @@ import type { ModeHud } from '../game/modes.ts';
 import { AIRCRAFT } from '../sim/config.ts';
 import type { WorldMap } from '../render/worldMap.ts';
 import { ACC, ACC_RGB, ALERT, ALERT_RGB, INK, MUTED, FAINT, PANEL, FONT } from './palette.ts';
-import { drawTerrain, drawStrips, drawGates, drawAircraft, toScreen, label, type ChartView } from './chart.ts';
+import { drawTerrain, drawStrips, drawGates, drawSearch, drawAircraft, toScreen, label, type ChartView } from './chart.ts';
 
 export interface HudInput {
   tel: Telemetry;
@@ -707,13 +707,13 @@ export class Hud {
     this.text(`THRESHOLD ${d}`, cx, ly + 22, 12.5, INK, 'center', 0.16);
   }
 
-  /** Heading-up moving map in the top-right corner: terrain, strips, the course, the aircraft. */
   /** Where the moving map goes: its centre and radius (the status lines line up on it even when it is off). */
   private mapPlace(small: boolean): { cx: number; cy: number; r: number } {
     const r = (small ? 96 : Math.round(Math.min(168, Math.max(128, this.h * 0.21)))) / 2;
     return { cx: this.w - (small ? 16 : 34) - r, cy: (small ? 16 : 34) + r, r };
   }
 
+  /** Heading-up moving map in the top-right corner: terrain, strips, the course or the search area, the aircraft. */
   private minimap(i: HudInput, small: boolean): void {
     const c = this.ctx;
     const { cx, cy, r } = this.mapPlace(small);
@@ -752,6 +752,7 @@ export class Hud {
     c.stroke();
     drawStrips(c, view, mm?.strip ?? -1);
     if (mm?.gates && mm.gateStates) drawGates(c, view, mm.gates, mm.gateStates);
+    if (mm?.search) drawSearch(c, view, mm.search);
     c.restore();
     c.strokeStyle = 'rgba(255,255,255,0.16)';
     c.lineWidth = 1;

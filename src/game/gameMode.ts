@@ -1,10 +1,11 @@
 // What every game mode is: begun once, stepped with the flight model, drawn on the HUD, ended with a
-// result. The modes themselves are in modes.ts (free flight, the ring run, the landing).
+// result. The modes themselves are in modes.ts (free flight, the ring run, the landing) and
+// searchMode.ts (the search).
 import type { App } from '../app.ts';
 import type { ModeResult } from './grading.ts';
 import type { ModeMap } from '../ui/chart.ts';
 
-export type ModeKind = 'free' | 'rings' | 'landing' | 'attract';
+export type ModeKind = 'free' | 'rings' | 'landing' | 'search' | 'attract';
 
 export interface ModeHud {
   title: string;

@@ -33,6 +33,14 @@ describe('best runs', () => {
     expect(bestRun('gorge')?.seconds).toBe(180);
   });
 
+  it('keeps the searches apart from the circuits', () => {
+    recordRun('fjord', run, true);
+    expect(bestRun('search.boat')).toBeNull();
+    recordRun('search.boat', { ...run, seconds: 410 }, true);
+    expect(bestRun('search.boat')?.seconds).toBe(410);
+    expect(bestRun('fjord')?.seconds).toBe(300);
+  });
+
   it('starts afresh when what is stored cannot be read', () => {
     store.set('icarus.best.v1', '{not json');
     expect(bestRun('fjord')).toBeNull();

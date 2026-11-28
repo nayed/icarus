@@ -15,6 +15,7 @@ import { SIM_DT } from '../sim/scenarios.ts';
 import { WATER_HOME, waterAt } from '../world/waterStart.ts';
 import { AIR_HOME } from '../world/airStart.ts';
 import { COURSES, type CourseId } from '../game/course.ts';
+import { FOUND, PATTERN, SEARCHES, type SearchId } from '../game/search.ts';
 
 export interface ParityStats {
   count: number;
@@ -54,16 +55,17 @@ export function installDebugHooks(app: App): void {
     setCameraMode(m: CameraMode) {
       app.setCameraMode(m);
     },
-    /** Game sessions: 'free' | 'rings' | 'landing'. */
+    /** Game sessions: 'free' | 'rings' | 'landing' | 'search'. */
     session: {
       /**
        * `where` picks a free flight's start or a landing's strip: a strip (its id), a spot on the water
        * ({ x, z, heading }) or in the air ({ x, y, z, heading }), or 'home', the classic one (the coastal
        * strip, the main fjord off it, the sea off its mouth; the mountain strip for a landing:
        * repeatable screenshots and timings); without it, one at random. For a ring run it is the
-       * circuit ('home': the fjord one; without it, the last one flown).
+       * circuit ('home': the fjord one; without it, the last one flown); for a search the search
+       * ('home': Sjarken), with `seed` pinning where they are in it.
        */
-      start(kind: 'free' | 'rings' | 'landing', start: StartPoint = 'runway', model?: FlightModel, where?: StripDef['id'] | CourseId | 'home' | { x: number; y?: number; z: number; heading: number }) {
+      start(kind: 'free' | 'rings' | 'landing' | 'search', start: StartPoint = 'runway', model?: FlightModel, where?: StripDef['id'] | CourseId | SearchId | 'home' | { x: number; y?: number; z: number; heading: number }, seed?: number) {
         if (model) {
           app.settings.model = model;
           app.applySettings();
@@ -74,10 +76,13 @@ export function installDebugHooks(app: App): void {
         const water = start !== 'water' ? undefined : home ? WATER_HOME : spot && { x: spot.x, z: spot.z, heading: spot.heading, water: waterAt(spot.x, spot.z) };
         const air = start !== 'air' ? undefined : home ? AIR_HOME : spot && { x: spot.x, y: spot.y ?? AIR_HOME.y, z: spot.z, heading: spot.heading };
         const course = home ? 'fjord' : COURSES.find((c) => c.id === where)?.id;
-        app.startSession(kind, start, { strip: i >= 0 ? i : undefined, water, air, course });
+        const search = kind !== 'search' ? undefined : home ? 'boat' : SEARCHES.find((x) => x.id === where)?.id;
+        app.startSession(kind, start, { strip: i >= 0 ? i : undefined, water, air, course, search, seed });
       },
       /** The ring run's circuit (id). */
       course: () => app.course,
+      /** This run of the search: its id and name, circle, start, and where they are. */
+      search: () => (app.searchPlan ? { id: app.searchPlan.def.id, name: app.searchPlan.def.name, area: app.searchPlan.area, start: app.searchPlan.start, spot: app.searchPlan.spot } : null),
       /** The strip a free flight from a strip or a landing uses (id). */
       startStrip: () => STRIPS[app.startStrip].id,
       /** The spot a free flight on the water uses, and its water (an index into FJORDS, or -1 for the coast). */
@@ -107,6 +112,26 @@ export function installDebugHooks(app: App): void {
         app.onSimStep.push(() => pilot.update(app.ac, app.env, inp, SIM_DT, mode.next));
         return true;
       },
+      /**
+       * Fly the search with the autopilot (input override), knowing where they are: out to the
+       * landing beside them, down onto the water, and a taxi alongside.
+       */
+      autoSearch() {
+        const plan = app.searchPlan;
+        if (!plan) return false;
+        const pilot = new scenarios.SearchPilot(plan.spot, PATTERN);
+        const inp = { ...app.controls.input, gearDown: false, flapNotch: 0 };
+        app.inputOverride = inp;
+        const prevTd = app.ac.onTouchdown;
+        app.ac.onTouchdown = (t) => {
+          prevTd?.(t);
+          pilot.onTouchdown(t);
+        };
+        app.onSimStep.push(() => pilot.update(app.ac, app.env, inp, SIM_DT));
+        return true;
+      },
+      /** How close a search counts them found (for scripts that fly over them). */
+      found: () => ({ ...FOUND }),
       /** Land on the landing's strip with the autopilot; `hard` drives it in with a high sink rate. */
       autoLanding(hard = false) {
         // aimed a little past the mode's aim point: the flare floats the rest
