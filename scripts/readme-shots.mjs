@@ -158,6 +158,24 @@ await ev(() => window.__icarus.setFixedDt(1 / 60));
 await page.waitForTimeout(1800);
 await save('results');
 
+// search: Teltet at night (where they are pinned by the seed), the autopilot coming in; shoot as the
+// hikers' flare climbs (last: a search sets its own time and wind)
+await ev(() => {
+  const api = window.__icarus;
+  api.session.start('search', undefined, undefined, 'tent', 1);
+  api.setCameraMode('chase');
+  window.app.hudVisible = true;
+  api.session.autoSearch();
+  api.setFixedDt(1 / 12);
+});
+for (let k = 0; k < 6000; k++) {
+  await waitFrames(page, 1);
+  if ((await ev(() => window.__icarus.session.hud()?.prompt ?? '')).includes("o'clock")) break;
+}
+await ev(() => window.__icarus.setFixedDt(1 / 60));
+await waitFrames(page, 150);
+await save('search');
+
 const ok = report(problems);
 await browser.close();
 await server.close();

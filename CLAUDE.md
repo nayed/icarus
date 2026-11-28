@@ -17,7 +17,7 @@ live in NOTES.md; keep them current when behaviour changes.
 - Browser checks, headless Chromium; each fails on any console error, shader error or failed request:
   - `npm run parity`: terrain identical on CPU and GPU
   - `node scripts/flight.mjs [--models=simulation]`: keyboard flight tests per flight model
-  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts
+  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts, the searches
   - `node scripts/uishots.mjs`: menu → flight → pause → results flow, desktop and phone
   - `node scripts/fallbacks.mjs`: `?force=nowebgl2|nofloat|logdepth`
   - `node scripts/maps.mjs`: the map image, the HUD's moving map and the pause screen's chart
@@ -54,6 +54,14 @@ live in NOTES.md; keep them current when behaviour changes.
   autopilot flying it clean with each model), room on the first map (`tests/chart.test.ts`), and the
   browser scripts' circuit count (tiles and best-run slots in `scripts/uishots.mjs`, a clean run in
   `scripts/modes.mjs`).
+- Searches are `SEARCHES` in `src/game/search.ts` (the menu's search pane lists them): a circle, a start
+  in the air, a time of day and a wind each (Ukjent draws its circle and start, in the menu's time and
+  wind). Where they are is drawn every run by `pickSpot()`, which only keeps spots with a landing beside
+  them that the autopilot's `PATTERN` can fly (`SearchPilot` in `src/sim/scenarios.ts`). A new one needs
+  the search tests (`tests/search.test.ts`: spots, their spread, the start, the par, the autopilot picking
+  them up with each model), room on the first map (`tests/chart.test.ts`), and the browser scripts' search
+  count (tiles and best-run slots in `scripts/uishots.mjs`, a pickup in `scripts/modes.mjs`). Scripts pin
+  where they are with `&seed=` or `session.start('search', start, model, id, seed)`.
 - Free flights on the water and in the air start at random spots (`src/world/waterStart.ts`,
   `src/world/airStart.ts`), checked on the CPU terrain. The water checks assume a lift-off within 700 m
   and seas no rougher than `MAX_SEA`: retune them with the flight model or the waves (the tests fly
@@ -62,7 +70,8 @@ live in NOTES.md; keep them current when behaviour changes.
 - Imports use explicit `.ts` extensions.
 - Custom ShaderMaterials output pre-exposed HDR through `finalOutput()`. Vertex shaders use
   `#include <icarus_logdepth_vertex>` (registered in `src/render/worldRenderer.ts`), not three's
-  `logdepthbuf_vertex`, which needs `<common>`.
+  `logdepthbuf_vertex`, which needs `<common>`. Additive glows (`AdditiveBlending`) write alpha 1: three
+  scales their color by alpha, so at 0 they add nothing (`src/render/strips.ts`, `rescue.ts`).
 - Browser scripts drive the app through `window.__icarus` (`?debug`, `src/debug/hooks.ts`); update it
   when app or session APIs change.
 - Measure performance with `npm run perf`. Per-pass readPixels profiling (`npm run profile`) misleads on

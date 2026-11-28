@@ -30,9 +30,9 @@ and its instrument panel, even the engine sound. There are no models, textures o
 - **A sea** with animated waves, reflections and colour that follows the water's depth.
 - **A sky that follows the clock** at 69.6° N: sun and moon, stars and the Milky Way, volumetric clouds,
   fog, a long twilight, and the aurora at night.
-- **Five airstrips**: Vika on the coast, Hestskar on a mountain shelf 800 m up, Hjelle on a shelf between
-  the northern fjords, Botn at the head of the main fjord (one way: in from the fjord, out over it) and
-  Vatne among the southern lakes.
+- **Five airstrips**, lit at night: Vika on the coast, Hestskar on a mountain shelf 800 m up, Hjelle on a
+  shelf between the northern fjords, Botn at the head of the main fjord (one way: in from the fjord, out
+  over it) and Vatne among the southern lakes.
 
 ![The same fjord at dawn, day, golden hour, dusk and night](docs/screenshots/times-of-day.jpg)
 
@@ -50,7 +50,7 @@ and its instrument panel, even the engine sound. There are no models, textures o
   under the map: camera, frame rate, time of day and the wind, with an arrow for the way it blows.
 - **Maps**, drawn from the same terrain function on the GPU: a moving map in the corner of the HUD that
   turns with the aircraft (M hides it), and on the pause screen a chart of the fjord with the airstrips,
-  the ring-run gates and the track you have flown, which you can zoom and drag.
+  the ring-run gates, the search area and the track you have flown, which you can zoom and drag.
 
 ![The cockpit at the end of the day, instruments lit](docs/screenshots/cockpit.jpg)
 
@@ -68,11 +68,18 @@ and its instrument panel, even the engine sound. There are no models, textures o
   strip; the grand tour, from the sea up a fjord, through a notch and down into another; or the mail
   run, from the mountain strip down to the lakes, ending with a landing graded with the time. Your
   best run on each one is kept in your browser.
+- **Search**: someone is lost: a fishing boat adrift among the skerries in the afternoon, a kayaker
+  overdue in a fjord arm at dusk, hikers camped on the coast at night, or a new search anywhere on the
+  map. Fly low over the search area: when they hear your engine they signal, with orange smoke by day
+  or a red flare in the dark. Find them, land on the water beside them and taxi alongside. Where they
+  are changes every time, the rest stays the same, and your best time on each search is kept.
 
 <p>
   <img src="docs/screenshots/ring-run.jpg" alt="Lining up for gate 3 of the ring run" width="49%">
   <img src="docs/screenshots/landing.jpg" alt="On final to the mountain strip, with the landing guide" width="49%">
 </p>
+
+![A search at night: the hikers' flare goes up over the coast as the plane comes in](docs/screenshots/search.jpg)
 
 ![The results card after landing on the mountain strip](docs/screenshots/results.jpg)
 

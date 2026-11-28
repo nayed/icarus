@@ -13,12 +13,12 @@ not part of this repository.
 - `npm install`, then `npm run dev` (http://localhost:5173). `npm run build` / `npm run preview` for production.
 - `npm test`: vitest (pure TS: clipmap tiling and drawn-surface continuity, flat runways, water mirror,
   the three flight models, grading, forest tiling, resolution scaling, map view and coverage, the
-  ring-run circuits, best runs).
+  ring-run circuits, the searches, best runs).
 - Browser checks (Playwright, headless Chromium on the real GPU through ANGLE/EGL; `ICARUS_GPU=swiftshader`
   forces software rendering):
   - `npm run parity`: GPU ↔ CPU terrain (GLSL vs TS, and the real clipmap meshes rasterised vs `drawnHeight()`)
   - `node scripts/flight.mjs`: keyboard flight tests for each flight model
-  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts
+  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts, the searches
   - `node scripts/uishots.mjs`: menu → flight → pause → results flow, desktop and phone
   - `node scripts/fallbacks.mjs`: no WebGL2, no float render targets, logarithmic depth
   - `node scripts/maps.mjs`: the map image against the terrain, the HUD map heading-up (its pixels
@@ -27,8 +27,8 @@ not part of this repository.
   - `npm run shots`, `node scripts/planeshots.mjs`: screenshot matrices (`shots/`, git-ignored)
   - `node scripts/readme-shots.mjs`: regenerates the README screenshots in `docs/screenshots/`
   - `npm run smoke`: boots the game in the three pipelines (default, `nofloat`, `logdepth`) through the
-    menu, a flight, the cockpit, the ring run, the maps and the pause screen, failing on any console or
-    shader error. CI runs it on
+    menu, a flight, the cockpit, the ring run, a search with its smoke and flare, the maps and the pause
+    screen, failing on any console or shader error. CI runs it on
     the build with software WebGL: `ICARUS_PROD=1 ICARUS_GPU=swiftshader npm run smoke`
 - CI (`.github/workflows/ci.yml`, on pushes to `main` and pull requests): typecheck, unit tests, build,
   smoke test; on `main` it then deploys `dist/` to GitHub Pages (https://nayed.github.io/icarus/).
@@ -36,14 +36,15 @@ not part of this repository.
   - `npm run perf`: GPU time (timer queries), main-thread time and frame interval per preset and view
   - `npm run profile`: per-pass GPU timings by reading pixels back after each pass; misleading on
     integrated GPUs (they change clocks when the pipeline stalls), so measure with `npm run perf`
-- URL flags: `?q=low|medium|high`, `?t=dawn|day|golden|dusk|night|<hours>`, `?mode=free|rings|landing`
+- URL flags: `?q=low|medium|high`, `?t=dawn|day|golden|dusk|night|<hours>`, `?mode=free|rings|landing|search`
   with `&start=runway|water|air` (skips the menu; `&strip=coastal|mountain|north|east|south` picks the
   strip, `&water=x,z,heading` the spot on the water and `&air=x,y,z,heading` the one in the air, else
-  they are random; `&course=fjord|summits|islands|gorge|splash|aurora|stairs|tour|mail` the ring run's circuit, else Fjordruta),
+  they are random; `&course=fjord|summits|islands|gorge|splash|aurora|stairs|tour|mail` the ring run's circuit, else Fjordruta;
+  `&search=boat|kayak|tent|random` the search, else Sjarken, and `&seed=<n>` where they are in it, else random),
   `?model=arcade|assisted|simulation`, `?noui`, `?nohud`, `?debug` (test API on `window.__icarus`),
   `?cam=x,y,z,yaw,pitch`, `?force=nowebgl2|nofloat|logdepth|noatlas`.
-- Preferences (mode, start, ring-run circuit, time, model, quality, sliders, map on/off) persist in
-  `localStorage`.
+- Preferences (mode, start, ring-run circuit, search, time, model, quality, sliders, map on/off) persist
+  in `localStorage`.
 
 ## Controls (physical keys; the labels in the game follow your keyboard layout)
 | | |
@@ -157,6 +158,40 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
     mode): a crash is an F, a landing off the strip, wheels up or not stopped on it, at best a D.
     Coming to rest anywhere before the last gate ends the run as not landed, an F, like a crash; so
     does no landing at all.
+- Search: find the lost, land on the water beside them and taxi alongside (`src/game/searchMode.ts`).
+  Four searches, picked in a pane beside the menu like the circuits, each tile a chart of its circle and
+  where it starts:
+  - Sjarken (par 7:16): a fishing boat adrift among the skerries west of Vika, at 15:00 in a light
+    south-westerly (6 kt from 220°) with a long swell.
+  - Kajakken (par 6:42): a kayaker overdue in the north arm, at 18:30, the evening wind draining down
+    the fjord (6 kt from 020°).
+  - Teltet (par 6:53): hikers camped on the coast at the mouth of the north-west fjord, one of them
+    hurt, at 23:00 under the aurora (5 kt from the east).
+  - Ukjent: a new circle each time (2.5–3 km, around water anywhere at least 4 km in from the first
+    map's edges), with a boat, a kayak or a tent in it, in the menu's time and wind; no best time.
+
+  A search is flown in its own time of day and wind, so its best times compare (the next flight from
+  the menu is back in the menu's). Only where they are in the circle is drawn anew, every run, a retry
+  too (`src/game/search.ts`): a boat or a kayak on water at least 4 or 3 m deep, a tent on fairly flat,
+  low ground just up from a shore, its pickup 35 m off the shore below it. Every spot has a landing on
+  the water beside it within 70° of the wind, its line 100–170 m from the pickup: water 2 m deep from
+  950 m before abeam the pickup to 500 m past it, ±60 m; the land 30 m under a 3.5° glide path to a
+  touchdown 650 m before abeam, out to 3.5 km, ±150 m; nothing higher than 150 m within 450 m of where
+  the final begins, 3.3 km out (room to turn onto it); open water from the line to the pickup; and a
+  sea calm enough to land on, as for the water starts. The start is in the air, 2.5 km or more outside
+  the circle and heading for it, at 87 kt, 62 % power, gear up.
+  - They hear the engine within 1.8 km and signal a few seconds later: orange smoke by day, a red
+    parachute flare in the dark (the sun below 3°), called out with its clock position ("A flare at 2
+    o'clock"); again 15 s after it has burnt out if they still hear it. Flying over them (within 200 m
+    across, at most 400 m above them) finds them: from then the HUD points at them and the maps mark
+    them. They are picked up on the water within 35 m of the pickup, slower than 6 m/s, for a second
+    (at idle on the water the aircraft creeps at about 4.5 m/s).
+  - The clock runs from the start to the pickup. The par: the way to the circle's middle and half the
+    circle swept 1.8 km either side of the track, both at 87 kt, plus three minutes to land and taxi.
+    Graded half on the time against par, on a gentler scale than a ring run's (where they are is luck),
+    half on the last touchdown on the water before the pickup (sink rate, wings level, bounces after
+    it). No pickup within three times the par, or a crash, is an F. The best runs are kept as the
+    circuits' are (under `search.` and the search's id), except Ukjent's.
 - Arcade: rate-command attitude, protected stall. Assisted: real aerodynamics with auto-trim, turn
   coordination, wing leveller and stall protection. Simulation: raw aerodynamics with no protections
   (propeller torque, P-factor and adverse yaw are left for the pilot).
@@ -183,7 +218,8 @@ Sites come from `node scripts/stripsearch.ts <region>`: flat over the whole pad,
 approach on at least one side (the autoland's: 3.5° to an aim point 120 m in, a corridor ±150 m wide,
 30 m of margin, out to 4 km). Take-off directions are the ones whose climb-out clears the ground at a
 9 % climb from lift-off (the aircraft manages about 14 %); every one is flown in the unit tests. No trees
-grow on a strip, within 35 m of it or 250 m past its ends.
+grow on a strip, within 35 m of it or 250 m past its ends. Lights mark each runway's edges, its
+thresholds (green) and its ends (red): bright at dusk and at night, faint by day.
 
 ## How the terrain stays identical on CPU and GPU
 - `src/world/noise.ts` and `terrain.ts` hold the TS function and its GLSL mirror side by side. The lattice
@@ -228,22 +264,23 @@ grow on a strip, within 35 m of it or 250 m past its ends.
   off the frame (`KHR_parallel_shader_compile`); the image is read back asynchronously (no stall) into an
   `ImageBitmap`. The first map covers the fjords, the coast and every start point; when the aircraft
   comes within 6 km of an edge, a new one is baked around it.
-- `src/ui/chart.ts` draws it (one view transform for the terrain, the strips, the gates and the
-  aircraft), for two maps:
-  - the HUD's moving map: heading-up, 4 km to the rim, top right. The next gate or the landing aim point
-    beyond the rim shows as a caret on the rim. Two lines centred under it (in its corner when the map is
+- `src/ui/chart.ts` draws it (one view transform for the terrain, the strips, the gates, the search
+  area and the aircraft), for two maps:
+  - the HUD's moving map: heading-up, 4 km to the rim, top right. The next gate, the landing aim point,
+    the search area or, once found, the lost beyond the rim shows as a caret on the rim. Two lines centred under it (in its corner when the map is
     off): the camera and the frame rate (counted over half a second), the time of day and
     the wind (where it blows from, in knots, and an arrow, heading-up like the map, for the way it
     blows: up is a tailwind).
   - the pause screen's chart (`src/ui/pauseMap.ts`): north up, opens on the aircraft 18 km across
-    (3 to 48 km), with the strips by name, the ring-run gates by number, a 5 km grid, a scale bar and
-    the track flown this session (`src/game/track.ts`: a point every 25 m, the last 100 km). Above it,
-    the distance and bearing from the aircraft to the point under the cursor, or else to the next gate,
-    the landing strip or the nearest strip. Beside the settings on wide screens, below them under 900 px.
+    (3 to 48 km), with the strips by name, the ring-run gates by number, the search area (and where
+    they are, once found), a 5 km grid, a scale bar and the track flown this session
+    (`src/game/track.ts`: a point every 25 m, the last 100 km). Above it, the distance and bearing from
+    the aircraft to the point under the cursor, or else to the next gate, the landing strip, the search
+    area or the found, or the nearest strip. Beside the settings on wide screens, below them under 900 px.
     It shares that panel with the list of keys: Map and Controls tabs; P opens on the map, I on the keys.
 
 ## Verification (this machine: Intel Lunar Lake iGPU, Linux, headless Chromium through ANGLE/EGL)
-- `npm test`: 163 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
+- `npm test`: 191 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
   landings on all five strips and on the water, landings from each strip's final in the landing mode,
   take-offs in every listed direction from every strip, water takeoff, take-offs from random spots on
   the water and a minute's flight on from random spots in the air, both in random winds up to 15 m/s,
@@ -255,8 +292,12 @@ grow on a strip, within 35 m of it or 250 m past its ends.
   km out or more, well above the ground), grading, forest tiling, scaler behaviour, the map's view
   transform, readouts and track, what the first map covers; every ring-run circuit (gate spacing,
   climbs under 8 %, clearance of rings and legs, below the clouds, splash lanes on deep water, a clear
-  run-in, the autopilot flying it clean with each model, landing on a mail run's strip), and best runs
-  (kept, ranked, per circuit, unreadable storage).
+  run-in, the autopilot flying it clean with each model, landing on a mail run's strip); every search
+  (60 spots each: in the circle, afloat in deep enough water or on dry ground by a shore, a clear
+  landing beside them into the wind; spread over the circle; the start in the air heading for it, clear
+  of the ground; a par of a few minutes; the autopilot from the start to the pickup with each model),
+  Ukjent's circles and starts in two winds, and the search grade; and best runs (kept, ranked, per
+  circuit and per search, unreadable storage).
 - Keyboard flight tests (real key events, from the coastal strip), all three models:
   - runway rest ≤ 0.16 mm drift in 10 s
   - keyboard takeoff (liftoff after 240–280 m at ~70 kt)
@@ -286,9 +327,19 @@ grow on a strip, within 35 m of it or 250 m past its ends.
     its spot on its heading at least 140 m above the ground; Restart keeps the spot
   - landing: 10 starts from the menu, never the same strip twice in a row; each on final for its strip,
     2 km out or more, on the centreline and the glide path, gear down; Restart keeps the strip
+  - autopilot searches, each from a spot pinned by its seed: Sjarken (A, 3:28.7, after 3 skips on the
+    swell), Kajakken (S, 2:39.7) and Teltet (A, 6:14.5). In each, in its own time and wind, they heard
+    it and signalled (orange smoke at Sjarken, a flare at dusk and at night), it found them, landed
+    beside them and taxied alongside, and the first pickup was kept as the search's best; Retry drew a
+    new spot. Ukjent drew its circle and start in the menu's time and wind. In a sweep of 10 spots per
+    search with each flight model (`scripts/scratch`), the autopilot picked up all 90, the hardest
+    touchdown 562 fpm (a skip on Sjarken's swell)
 - UI flow (menu → Enter → pause → slider → resume → results → menu, and I for the controls in the menu
-  and in flight) at 1920×1080 and 390×844. The menu
-  fits from 1366×768 up; on shorter screens the settings scroll and Fly stays in view.
+  and in flight) at 1920×1080 and 390×844, with the circuits and searches panes (tiles, best runs,
+  Back on a phone) and a search started from the menu in its own time and wind, the next flight back in
+  the menu's. The menu fits at 1920×1080, 1366×768 and 1280×800: up to 1120 px tall only the chosen
+  mode's card says what it is, and up to 860 px the four go two by two, titles only. Around 900 px tall
+  (1440×900, 1536×864) the settings scroll a little and Fly stays in view.
 - Fallbacks render with no console errors: `nowebgl2`, `nofloat`, `logdepth`, `nofloat,logdepth`.
 - Map: sea and land in the image match the CPU terrain at 99.95% of 6,359 samples (the rest are
   shoreline texels); the HUD map's pixels agree with the terrain around the aircraft at headings 60°, 95°
