@@ -1,6 +1,6 @@
 // Game modes end to end: ring run (clean on each circuit, the mail run with its landing, and corner-cutting), landing on the mountain strip (good and hard) and on
 // Hjelle, free-flight crash, free flight from a random airstrip, from a random spot on the water and from one in
-// the air, landings on a random strip.
+// the air, landings on a random strip, and each search flown to the pickup.
 import { startServer, launch, waitFrames, shot, report } from './harness.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
@@ -389,6 +389,49 @@ await page.keyboard.press('Backspace');
 await waitFrames(page, 3);
 const re = await onFinal();
 check(re.id === strips[9] && re.landing && Math.abs(re.landing.dist - finals[9].landing.dist) < 50, `Restart keeps the strip (${strips[9]})`);
+
+// each search, the autopilot knowing where they are (pinned by the seed): they hear it and signal (smoke by
+// day, a flare in the dark), it lands beside them, taxis alongside and picks them up
+const SEARCH = { boat: ['Sjarken', 15, '220,3', 'Orange smoke'], kayak: ['Kajakken', 18.5, '20,3', 'A flare'], tent: ['Teltet', 23, '90,2.5', 'A flare'] };
+for (const [id, [name, time, wind, signal]] of Object.entries(SEARCH)) {
+  console.log(`\n== search ${name}, autopilot to the pickup`);
+  await open('search', `&search=${id}&seed=1`);
+  hud = await page.evaluate(() => window.__icarus.session.hud());
+  const set = await page.evaluate(() => ({ time: window.app.settings.timeOfDay, wind: [window.app.settings.windFrom, window.app.settings.windSpeed].join(), gear: window.app.ac.gear, agl: window.app.telemetry.agl }));
+  check(hud?.title === `Search · ${name}` && hud.target?.label === 'AREA' && hud.map?.search?.area && !hud.map.search.found, `HUD: ${hud?.title}, ${hud?.target?.label} ${(hud?.target?.dist / 1000).toFixed(1)} km, the circle on the map`);
+  check(Math.abs(set.time - time) < 0.1 && set.wind === wind && set.gear === 0 && set.agl > 120, `in the air in its own time and wind, gear up: ${set.time.toFixed(2)} h, wind ${set.wind}, ${set.agl.toFixed(0)} m up`);
+  const spot = await page.evaluate(() => window.__icarus.session.search().spot);
+  await page.evaluate(() => window.__icarus.session.autoSearch());
+  let heard = null;
+  let found = null;
+  shots = 0;
+  r = await waitResult(420000, async () => {
+    const h = await page.evaluate(() => window.__icarus.session.hud());
+    if (!heard && h.prompt?.includes("o'clock")) {
+      heard = h.prompt;
+      await page.evaluate(() => window.__icarus.setFixedDt(1 / 60));
+      await sleep(1500);
+      await shot(page, `mode-search-${id}-signal`);
+      await page.evaluate(() => window.__icarus.setFixedDt(1 / 15));
+    }
+    if (!found && h.map?.search?.found) found = h;
+    if (shots === 0 && found && h.timerSub === 'Taxi alongside') { shots++; await shot(page, `mode-search-${id}-taxi`); }
+  });
+  check(!!heard && heard.startsWith(signal), `they heard it and signalled: "${heard}"`);
+  check(!!found && found.target?.label === { boat: 'BOAT', kayak: 'KAYAK', tent: 'HIKERS' }[id], `found, then the HUD points at them: ${found ? `${found.target?.label} ${found.target?.dist.toFixed(0)} m` : 'never'}`);
+  check(r && r.success && r.title === name && r.metrics.some((m) => m.label === 'Found after' && m.value !== 'not found'), `picked up: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
+  check(r?.best?.isNew === true && (await page.textContent('.results .best')) === 'New best on this search', `the first pickup is the search's best: ${JSON.stringify(r?.best)}`);
+  // a retry is a new search: somewhere else in the same circle
+  await page.keyboard.press('Enter');
+  await waitFrames(page, 3);
+  const again = await page.evaluate(() => ({ state: window.__icarus.session.state(), spot: window.__icarus.session.search().spot }));
+  check(again.state === 'flying' && Math.hypot(again.spot.x - spot.x, again.spot.z - spot.z) > 50, `Retry draws them somewhere new (${Math.round(spot.x)}, ${Math.round(spot.z)} → ${Math.round(again.spot.x)}, ${Math.round(again.spot.z)})`);
+}
+
+console.log('\n== Ukjent: a circle and a start drawn anywhere, in the menu\'s time and wind');
+await open('search', '&search=random&seed=3');
+const uk = await page.evaluate(() => ({ s: window.__icarus.session.search(), hud: window.__icarus.session.hud(), time: window.app.settings.timeOfDay, wind: [window.app.settings.windFrom, window.app.settings.windSpeed].join(), agl: window.app.telemetry.agl }));
+check(uk.s?.name === 'Ukjent' && uk.hud?.title === 'Search · Ukjent' && uk.hud.target?.label === 'AREA' && Math.abs(uk.time - 16.55) < 0.1 && uk.wind === '40,4' && uk.agl > 120, `${uk.s?.spot.lost} somewhere in a ${uk.s?.area.r} m circle at (${uk.s?.area.x}, ${uk.s?.area.z}), ${(uk.hud?.target?.dist / 1000).toFixed(1)} km off, at ${uk.time.toFixed(2)} h in the menu's wind ${uk.wind}, ${uk.agl.toFixed(0)} m up`);
 
 const ok = report(problems) && failures === 0;
 console.log(ok ? '\nMODE TESTS OK' : `\nMODE TESTS FAILED (${failures})`);
