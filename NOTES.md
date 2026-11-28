@@ -36,7 +36,7 @@ not part of this repository.
 - URL flags: `?q=low|medium|high`, `?t=dawn|day|golden|dusk|night|<hours>`, `?mode=free|rings|landing`
   with `&start=runway|water|air` (skips the menu; `&strip=coastal|mountain|north|east|south` picks the
   strip, `&water=x,z,heading` the spot on the water and `&air=x,y,z,heading` the one in the air, else
-  they are random; `&course=fjord|summits|islands|gorge|splash|aurora|mail` the ring run's circuit, else Fjordruta),
+  they are random; `&course=fjord|summits|islands|gorge|splash|aurora|stairs|mail` the ring run's circuit, else Fjordruta),
   `?model=arcade|assisted|simulation`, `?noui`, `?nohud`, `?debug` (test API on `window.__icarus`),
   `?cam=x,y,z,yaw,pitch`, `?force=nowebgl2|nofloat|logdepth|noatlas`.
 - Preferences (mode, start, time, model, quality, sliders, map on/off) persist in `localStorage`.
@@ -93,7 +93,7 @@ Menu: Enter flies; Esc on the results card goes back to the menu.
   the path: Vatne from 3 km, Hjelle from 2.2 km (past a ridge 2.6 km out). Graded on sink rate,
   centreline, touchdown point (from the aim point), wings level and stopping on the strip. A crash or
   overrun is an F.
-- Ring run: gates against the clock on one of seven circuits (each has its own count), picked in a pane beside the menu (on a
+- Ring run: gates against the clock on one of eight circuits (each has its own count), picked in a pane beside the menu (on a
   phone it covers the menu, with a Back button), each tile a chart of its course. A missed gate costs
   5 s. Graded on time against the circuit's par.
   - Best runs: each circuit's best successful run (no crash; on the mail run, landed on the strip) is
@@ -132,6 +132,11 @@ Menu: Enter flies; Esc on the results card goes back to the menu.
     and the junction; then west down the main fjord, climbing at about 8 % between Hestskar's walls,
     to 560 m over its mouth. Its par is tightened (`parScale` 0.83): an A takes committed flying.
     The autopilot follows the slope on legs steeper than its 5 m/s altitude hold allows.
+  - Trappa (par 7:10), the staircase: a climbing spiral over the main fjord's mouth, 16 gates
+    counterclockwise on a 900 m radius, each 7.5 % higher than the last (70 m to 1080 m), then east
+    along the fjord and up the Hestskar strip's approach (60 m over its 4° glide path) to 800 m short
+    of the strip. The aircraft climbs at about 11 %, so it is full power all the way, with little to
+    spare in the turns; in wind the spiral drifts, and its downwind side needs leading.
   - Postruta (par 7:12), the mail run: it starts on the Hestskar mountain strip (798 m), taking off
     along 240°, and ends with a landing on the Vatne lake strip (95 m). The gates go down across the
     main fjord's mouth and the coastal plain past Vika, over the bay, along the peninsula's west coast,
@@ -248,7 +253,7 @@ grow on a strip, within 35 m of it or 250 m past its ends.
 - Modes:
   - autopilot ring runs 14/14: Fjordruta (B, 5:20.1), Tinderunden (A, 5:38.7), Holmeleia (B, 5:53.3),
     Gjelet (B, 3:12.0), Plaskruta (A, 6:31.6, three splashes at 156–169 fpm),
-    Nordlysruta (B, 5:59.1); the mail run Postruta from take-off to landing (A, 7:13.0, landing 81); in the
+    Nordlysruta (B, 5:59.1), Trappa (B, 8:18.2); the mail run Postruta from take-off to landing (A, 7:13.0, landing 81); in the
     unit tests the autopilot also flies each one clean with each flight model, in 4 and 10 m/s winds
     (Postruta lands in 6 m/s straight across the strip rather than 10)
   - the first clean run on a circuit is kept as its best (the results card says so), a slower one

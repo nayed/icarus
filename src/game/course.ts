@@ -84,7 +84,7 @@ export function waterSection(x: number, z: number, nx: number, nz: number): { cx
   return { cx: x + nx * mid, cz: z + nz * mid, width: hi - lo };
 }
 
-export type CourseId = 'fjord' | 'summits' | 'islands' | 'gorge' | 'splash' | 'aurora' | 'mail';
+export type CourseId = 'fjord' | 'summits' | 'islands' | 'gorge' | 'splash' | 'aurora' | 'stairs' | 'mail';
 
 export interface CourseDef {
   id: CourseId;
@@ -118,6 +118,11 @@ export const COURSES: readonly CourseDef[] = [
     blurb: 'At night under the northern lights: dive into the north arm, weave low through the dark, and climb out over the main fjord.',
     time: 23,
     parScale: 0.83,
+  },
+  {
+    id: 'stairs',
+    name: 'Trappa',
+    blurb: 'A spiral staircase: climb ring by ring over the fjord mouth from the water to 3,500 feet, then on up to the Hestskar mountain strip. Full power all the way.',
   },
   {
     id: 'mail',
@@ -195,6 +200,20 @@ const AURORA_GATES: readonly [number, number, number][] = [
 ];
 
 /**
+ * Trappa's gates (x, height, z): a climbing spiral over the main fjord's mouth (16 gates counterclockwise
+ * on a 900 m radius, 900 m apart, each 7.5 % higher than the last: from 70 m to 1080 m), out of it east
+ * along the fjord, and up the Hestskar strip's approach (60 m over its 4° glide path) to 800 m short of
+ * it. The plane climbs at about 11 %: little to spare in the turns, or in wind.
+ */
+const STAIRS_GATES: readonly [number, number, number][] = [
+  [-2600, 70, 1500], [-3379, 138, 1950], [-3379, 205, 2850], [-2600, 273, 3300], [-1821, 340, 2850],
+  [-1821, 407, 1950], [-2600, 475, 1500], [-3379, 542, 1950], [-3379, 610, 2850], [-2600, 677, 3300],
+  [-1821, 745, 2850], [-1821, 812, 1950], [-2600, 880, 1500], [-3379, 947, 1950], [-3379, 1015, 2850],
+  [-2600, 1082, 3300], [-1300, 1120, 2850], [100, 1160, 2650], [1445, 1182, 2720], [2571, 1091, 2070],
+  [3697, 1000, 1420], [4736, 916, 820],
+];
+
+/**
  * Postruta's gates (x, height, z), from the Hestskar mountain strip (798 m) to the Vatne lake strip
  * (95 m): down across the main fjord's mouth and the coastal plain past Vika, over the bay, south along
  * the peninsula's west coast and round its tip, across the southern fjord and up the channel to the
@@ -247,6 +266,7 @@ export function buildCourse(id: CourseId = 'fjord'): Gate[] {
           : id === 'gorge' ? gatesThrough(GORGE_GATES)
             : id === 'splash' ? gatesThrough(SPLASH_GATES, undefined, SPLASH_LANES)
               : id === 'aurora' ? gatesThrough(AURORA_GATES)
+                : id === 'stairs' ? gatesThrough(STAIRS_GATES)
           : id === 'mail' ? gatesThrough(MAIL_GATES, landingPoint(stripIndex('south')))
             : fjordGates();
     cached.set(id, gates);

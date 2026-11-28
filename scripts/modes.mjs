@@ -110,6 +110,17 @@ r = await waitResult(300000, async () => {
 });
 check(r && r.success && r.title === 'Nordlysruta' && r.metrics[1].value === '17 / 17', `clean run: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
 
+console.log('\n== ring run on Trappa, the spiral climb to Hestskar, autopilot');
+await open('rings', '&course=stairs');
+await page.evaluate(() => window.__icarus.session.autoRings(0));
+shots = 0;
+r = await waitResult(300000, async () => {
+  const h = await page.evaluate(() => window.__icarus.session.hud());
+  if (shots === 0 && h.timerSub?.startsWith('Gate 9')) { shots++; await shot(page, 'mode-stairs-spiral'); await page.evaluate(() => window.__icarus.setCameraMode('cinematic')); }
+  else if (shots === 1 && h.timerSub?.startsWith('Gate 21')) { shots++; await shot(page, 'mode-stairs-top'); }
+});
+check(r && r.success && r.title === 'Trappa' && r.metrics[1].value === '22 / 22', `clean run: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
+
 console.log('\n== mail run on Postruta: take off from Hestskar, the gates, land on Vatne, autopilot');
 await open('rings', '&course=mail');
 hud = await page.evaluate(() => window.__icarus.session.hud());
