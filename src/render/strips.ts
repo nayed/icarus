@@ -36,7 +36,8 @@ void main() {
   vec2 c = gl_PointCoord - 0.5;
   float r = dot(c, c) * 4.0;
   float a = exp(-r * 3.0);
-  fragColor = vec4(vColor * a * uIntensity * vFade, 0.0);
+  // alpha 1: three's additive blending scales the colour by it (at 0 the lamps added nothing)
+  fragColor = vec4(vColor * a * uIntensity * vFade, 1.0);
 }
 `;
 
@@ -154,6 +155,7 @@ export class Strips {
       // a limp sock hangs down; it fills out by ~8 m/s
       s.rotation.x = (1 - Math.min(speed / 8, 1)) * 1.2 + Math.sin(time * 2.3) * 0.03;
     }
-    this.lightMat.uniforms.uIntensity.value = Math.max(0.6, exposure * 0.004) * (0.15 + 0.85 * nightFactor) * 4;
+    // bright at night, but not so bright that the green and red thresholds wash out to white
+    this.lightMat.uniforms.uIntensity.value = Math.min(0.75, Math.max(0.6, exposure * 0.004)) * (0.15 + 0.85 * nightFactor) * 4;
   }
 }
