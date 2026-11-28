@@ -7,7 +7,8 @@ import type { ModeResult } from '../game/grading.ts';
 import { formatTime } from '../game/grading.ts';
 import { actionLabel, keyLabel, type Action } from '../input/controls.ts';
 import { courseDef, type CourseId } from '../game/course.ts';
-import { CoursePane, courseContents, parLabel } from './coursePane.ts';
+import { searchDef, type SearchId } from '../game/search.ts';
+import { TilePane, courseContents, courseTiles, parLabel, searchParLabel, searchTiles } from './menuPanes.ts';
 import { toggleFullscreen } from '../app.ts';
 import { prefs, savePrefs, type MenuMode, type Prefs } from './prefs.ts';
 import { PauseMap } from './pauseMap.ts';
@@ -18,6 +19,13 @@ const MODE_INFO: Record<MenuMode, { t: string; d: (p: Prefs) => string }> = {
   rings: {
     t: 'Ring run',
     d: (p) => `Against the clock on ${courseDef(p.course).name}: ${courseContents(p.course)}. Par ${parLabel(p.course)}.`,
+  },
+  search: {
+    t: 'Search',
+    d: (p) => {
+      const s = searchDef(p.search);
+      return `${s.random ? 'Somewhere new each time' : `${s.name}, par ${searchParLabel(p.search)}`}: find them, land on the water, and taxi alongside.`;
+    },
   },
 };
 const MODEL_INFO: Record<FlightModel, string> = {
@@ -71,9 +79,11 @@ export class UI {
   private readonly toasts: HTMLElement;
   private readonly caption: HTMLElement;
   private readonly pauseMap: PauseMap;
-  private readonly courses: CoursePane;
-  /** on a phone the circuits cover the menu: open from choosing Ring run until Back or a circuit */
-  private coursesOpen = false;
+  /** the ring run's circuits and the searches, beside the menu */
+  private readonly courses: TilePane;
+  private readonly searches: TilePane;
+  /** on a phone a pane covers the menu: open from choosing Ring run or Search until Back or a tile */
+  private paneOpen = false;
   private readonly narrow = matchMedia('(max-width: 760px)');
   /** what the pause screen's left panel shows */
   private pauseTab: PauseTab = 'map';
@@ -103,9 +113,14 @@ export class UI {
           </div>
         </div>
         <div class="course-pane glass hidden" data-courses role="region" aria-label="Ring run circuits">
-          <div class="pane-head"><button type="button" class="linkish back" data-act="courses-back">‹ Back</button><h3>Circuits</h3></div>
-          <div class="course-grid" data-course-grid></div>
-          <div class="seg-note" data-course-note></div>
+          <div class="pane-head"><button type="button" class="linkish back" data-act="pane-back">‹ Back</button><h3>Circuits</h3></div>
+          <div class="course-grid" data-pane-grid></div>
+          <div class="seg-note" data-pane-note></div>
+        </div>
+        <div class="course-pane glass hidden" data-searches role="region" aria-label="Searches">
+          <div class="pane-head"><button type="button" class="linkish back" data-act="pane-back">‹ Back</button><h3>Searches</h3></div>
+          <div class="course-grid" data-pane-grid></div>
+          <div class="seg-note" data-pane-note></div>
         </div>
         <div class="controls-sheet glass hidden" data-sheet>
           <h3>Controls</h3>
@@ -177,9 +192,12 @@ export class UI {
     this.toasts = q('[data-toasts]');
     this.caption = q('.caption');
     this.pauseMap = new PauseMap(q('[data-pause-panel]'), app);
-    this.courses = new CoursePane(q('[data-courses]'), app);
-    this.narrow.addEventListener('change', () => this.syncCourses());
-    addEventListener('resize', () => this.courses.visible && this.courses.draw());
+    this.courses = new TilePane(q('[data-courses]'), app, 'course', courseTiles());
+    this.searches = new TilePane(q('[data-searches]'), app, 'search', searchTiles());
+    this.narrow.addEventListener('change', () => this.syncPanes());
+    addEventListener('resize', () => {
+      for (const p of [this.courses, this.searches]) if (p.visible) p.draw();
+    });
     if (matchMedia('(pointer: coarse)').matches) (q('[data-touch]') as HTMLElement).hidden = false;
     this.renderMenu();
     this.renderKeys();
@@ -225,16 +243,21 @@ export class UI {
     this.seg('pmodel', [['arcade', 'Arcade'], ['assisted', 'Assisted'], ['simulation', 'Sim']], p.model);
     this.seg('pquality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High']], p.quality);
     this.courses.select(p.course);
-    this.syncCourses();
+    this.searches.select(p.search);
+    this.syncPanes();
   }
 
   /**
-   * The circuits show beside the menu while Ring run is chosen (not over the controls sheet); on a
-   * phone, where they cover the menu, only once Ring run has been picked, until Back or a circuit.
+   * The circuits show beside the menu while Ring run is chosen, the searches while Search is (not over
+   * the controls sheet); on a phone, where they cover the menu, only once the mode has been picked,
+   * until Back or a tile.
    */
-  private syncCourses(): void {
-    const on = this.isMenuOpen() && this.prefs.mode === 'rings' && this.controlsSheet.classList.contains('hidden') && (!this.narrow.matches || this.coursesOpen);
-    if (on !== this.courses.visible) this.courses.show(on);
+  private syncPanes(): void {
+    const open = this.isMenuOpen() && this.controlsSheet.classList.contains('hidden') && (!this.narrow.matches || this.paneOpen);
+    for (const [pane, mode] of [[this.courses, 'rings'], [this.searches, 'search']] as const) {
+      const on = open && this.prefs.mode === mode;
+      if (on !== pane.visible) pane.show(on);
+    }
   }
 
   /** The key list, in the menu's controls sheet and on the pause screen. */
@@ -296,7 +319,12 @@ export class UI {
     else if (k === 'windFrom') s.windFrom = v;
     else if (k === 'volume') s.volume = v;
     this.app.applySettings();
-    Object.assign(this.prefs, { volume: s.volume, clouds: s.clouds, windFrom: s.windFrom, windSpeed: s.windSpeed });
+    // keep only the one moved (not the time of day: the menu's is a preset): a search flies in its
+    // own wind, which must not become the menu's
+    if (k === 'wind') this.prefs.windSpeed = v;
+    else if (k === 'windFrom') this.prefs.windFrom = v;
+    else if (k === 'clouds') this.prefs.clouds = v;
+    else if (k === 'volume') this.prefs.volume = v;
     savePrefs();
     this.syncSliders();
   }
@@ -304,7 +332,11 @@ export class UI {
   showPause(tab: PauseTab = 'map'): void {
     this.hideAll();
     const s = this.app.session;
-    const title = this.app.sessionKind === 'rings' ? `Ring run · ${courseDef(this.app.course).name}` : this.app.sessionKind === 'landing' ? 'Landing' : 'Free flight';
+    const title = this.app.sessionKind === 'rings'
+      ? `Ring run · ${courseDef(this.app.course).name}`
+      : this.app.sessionKind === 'search'
+        ? `Search · ${this.app.searchPlan?.def.name ?? ''}`
+        : this.app.sessionKind === 'landing' ? 'Landing' : 'Free flight';
     (this.root.querySelector('[data-pause-sub]') as HTMLElement).textContent = `${title} · ${formatTime(this.app.simTime).replace(/\.\d+$/, '')} in the air`;
     void s;
     this.syncSliders();
@@ -360,7 +392,7 @@ export class UI {
       <div class="top">
         <div class="grade ${good ? '' : 'dim'}">${r.grade}</div>
         <div><div class="headline">${r.headline}</div><div class="subtitle">${r.subtitle}</div>${
-          r.best ? `<div class="best${r.best.isNew ? ' new' : ''}">${r.best.isNew ? 'New best on this circuit' : `Best ${formatTime(r.best.seconds)} · ${r.best.grade}`}</div>` : ''
+          r.best ? `<div class="best${r.best.isNew ? ' new' : ''}">${r.best.isNew ? `New best on this ${r.mode === 'search' ? 'search' : 'circuit'}` : `Best ${formatTime(r.best.seconds)} · ${r.best.grade}`}</div>` : ''
         }</div>
       </div>
       <div class="metrics">${r.metrics
@@ -380,15 +412,16 @@ export class UI {
   hideAll(): void {
     for (const s of [this.menu, this.pause, this.results]) s.classList.add('hidden');
     this.controlsSheet.classList.add('hidden');
-    this.coursesOpen = false;
+    this.paneOpen = false;
     this.courses.show(false);
+    this.searches.show(false);
     this.pauseMap.hide();
   }
 
-  /** The menu's controls sheet, in place of the circuits while it is open. */
+  /** The menu's controls sheet, in place of the circuits or searches while it is open. */
   private toggleSheet(on = this.controlsSheet.classList.contains('hidden')): void {
     this.controlsSheet.classList.toggle('hidden', !on);
-    this.syncCourses();
+    this.syncPanes();
   }
 
   // ---------------------------------------------------------------- toasts
@@ -408,10 +441,13 @@ export class UI {
     const p = this.prefs;
     if (group === 'mode') {
       p.mode = value as MenuMode;
-      this.coursesOpen = p.mode === 'rings';
+      this.paneOpen = p.mode === 'rings' || p.mode === 'search';
     } else if (group === 'course') {
       p.course = value as CourseId;
-      this.coursesOpen = false;
+      this.paneOpen = false;
+    } else if (group === 'search') {
+      p.search = value as SearchId;
+      this.paneOpen = false;
     } else if (group === 'start') p.start = value as StartPoint;
     else if (group === 'time') {
       p.time = value as TimePreset;
@@ -439,7 +475,7 @@ export class UI {
       this.setPauseTab(btn.dataset.tab as PauseTab);
       return;
     }
-    for (const g of ['mode', 'course', 'start', 'time', 'model', 'quality', 'pmodel', 'pquality']) {
+    for (const g of ['mode', 'course', 'search', 'start', 'time', 'model', 'quality', 'pmodel', 'pquality']) {
       const v = btn.dataset[g];
       if (v !== undefined) {
         this.app.audio.start();
@@ -454,9 +490,9 @@ export class UI {
     this.app.audio.click();
     if (act === 'fly') this.fly();
     else if (act === 'controls') this.toggleSheet();
-    else if (act === 'courses-back') {
-      this.coursesOpen = false;
-      this.syncCourses();
+    else if (act === 'pane-back') {
+      this.paneOpen = false;
+      this.syncPanes();
     }
     else if (act === 'resume') this.app.resume();
     else if (act === 'restart' || act === 'retry') this.app.restartSession();
@@ -467,10 +503,10 @@ export class UI {
 
   fly(): void {
     const p = this.prefs;
-    this.app.settings.timeOfDay = TIME_PRESETS[p.time];
-    this.app.settings.model = p.model;
+    // the menu's time and wind (a search or a night circuit flown before set its own)
+    Object.assign(this.app.settings, { timeOfDay: TIME_PRESETS[p.time], model: p.model, windFrom: p.windFrom, windSpeed: p.windSpeed });
     this.app.applySettings();
-    this.app.startSession(p.mode, p.start, { course: p.course });
+    this.app.startSession(p.mode, p.start, { course: p.course, search: p.search });
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -487,9 +523,9 @@ export class UI {
       this.app.enterMenu();
     } else if (e.code === 'Escape' && !this.controlsSheet.classList.contains('hidden')) {
       this.toggleSheet(false);
-    } else if (e.code === 'Escape' && this.coursesOpen && this.narrow.matches) {
-      this.coursesOpen = false;
-      this.syncCourses();
+    } else if (e.code === 'Escape' && this.paneOpen && this.narrow.matches) {
+      this.paneOpen = false;
+      this.syncPanes();
     }
   }
 }

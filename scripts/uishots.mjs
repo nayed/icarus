@@ -1,4 +1,5 @@
-// UI screenshots: menu (desktop + phone), controls sheet, in-flight HUD, pause overlay, results card.
+// UI screenshots: menu (desktop + phone), controls sheet, the circuits and searches panes, in-flight HUD,
+// pause overlay, results card.
 import { startServer, launch, waitFrames, shot, report } from './harness.mjs';
 const server = await startServer();
 let failures = 0;
@@ -8,9 +9,17 @@ const all = [];
 // the ring run's circuits pane
 const pane = (page) => page.evaluate(() => ({
   on: !document.querySelector('[data-courses]').classList.contains('hidden'),
-  tiles: document.querySelectorAll('.course-card').length,
-  sel: document.querySelector('.course-card.on')?.dataset.course,
+  tiles: document.querySelectorAll('[data-courses] .course-card').length,
+  sel: document.querySelector('[data-courses] .course-card.on')?.dataset.course,
   card: document.querySelector('.card[data-mode="rings"] .d').textContent,
+}));
+// the searches pane
+const searches = (page) => page.evaluate(() => ({
+  on: !document.querySelector('[data-searches]').classList.contains('hidden'),
+  circuits: !document.querySelector('[data-courses]').classList.contains('hidden'),
+  tiles: document.querySelectorAll('[data-searches] .course-card').length,
+  sel: document.querySelector('[data-searches] .course-card.on')?.dataset.search,
+  card: document.querySelector('.card[data-mode="search"] .d').textContent,
 }));
 for (const [w, h, tag] of [[1920, 1080, 'desktop'], [390, 844, 'phone']]) {
   const { browser, page, problems } = await launch({ width: w, height: h });
@@ -45,11 +54,14 @@ for (const [w, h, tag] of [[1920, 1080, 'desktop'], [390, 844, 'phone']]) {
     await page.keyboard.press('KeyI');
     await sleep(300);
     check(iOpen && !(await sheetOpen()), 'I opens and closes the controls sheet in the menu');
-    // a best run kept in this browser shows on its tile
-    await page.evaluate(() => localStorage.setItem('icarus.best.v1', JSON.stringify({ islands: { score: 85, grade: 'A', seconds: 301.5, model: 'assisted', date: '2026-11-13' } })));
+    // a best run kept in this browser shows on its tile (a circuit's, and a search's)
+    await page.evaluate(() => localStorage.setItem('icarus.best.v1', JSON.stringify({
+      islands: { score: 85, grade: 'A', seconds: 301.5, model: 'assisted', date: '2026-11-13' },
+      'search.kayak': { score: 88, grade: 'A', seconds: 255.2, model: 'assisted', date: '2026-11-28' },
+    })));
     await page.click('.card[data-mode="rings"]');
     await sleep(500);
-    const bests = await page.evaluate(() => [...document.querySelectorAll('.course-card [data-best]')].map((b) => b.textContent));
+    const bests = await page.evaluate(() => [...document.querySelectorAll('[data-courses] .course-card [data-best]')].map((b) => b.textContent));
     check(bests.join('|') === '||Best 5:01.50 · A||||||', `the tiles show the best runs kept: ${JSON.stringify(bests)}`);
     let cp = await pane(page);
     check(cp.on && cp.tiles === 9 && cp.sel === 'fjord', `choosing Ring run shows the circuits beside the menu (${JSON.stringify(cp)})`);
@@ -64,6 +76,20 @@ for (const [w, h, tag] of [[1920, 1080, 'desktop'], [390, 844, 'phone']]) {
     await sleep(400);
     check(!underSheet && (await pane(page)).on, 'the controls sheet takes the circuits\' place while it is open');
     await shot(page, `ui-${tag}-circuits`);
+    // the searches: their own pane in the circuits' place, a tile each, the best kept on Kajakken's
+    await page.click('.card[data-mode="search"]');
+    await sleep(500);
+    let sp = await searches(page);
+    const searchBests = await page.evaluate(() => [...document.querySelectorAll('[data-searches] .course-card [data-best]')].map((b) => b.textContent));
+    check(sp.on && !sp.circuits && sp.tiles === 4 && sp.sel === 'boat' && sp.card.startsWith('Sjarken'), `choosing Search shows the searches instead (${JSON.stringify(sp)})`);
+    check(searchBests.join('|') === '|Best 4:15.20 · A||', `the search tiles show the best runs kept: ${JSON.stringify(searchBests)}`);
+    await page.click('.course-card[data-search="tent"]');
+    await sleep(400);
+    sp = await searches(page);
+    check(sp.on && sp.sel === 'tent' && sp.card.startsWith('Teltet'), `a tile selects its search, and the pane stays (${JSON.stringify(sp)})`);
+    await shot(page, `ui-${tag}-searches`);
+    await page.click('.card[data-mode="rings"]');
+    await sleep(400);
     await page.click('[data-time="night"]');
     await sleep(2500);
     await shot(page, `ui-${tag}-menu-night`);
@@ -148,6 +174,22 @@ for (const [w, h, tag] of [[1920, 1080, 'desktop'], [390, 844, 'phone']]) {
     await page.keyboard.press('Escape');
     await sleep(800);
     check((await page.evaluate(() => window.__icarus.session.state())) === 'menu', 'Esc on results returns to the menu');
+    // a search from the menu flies in its own time and wind; the next flight is back in the menu's
+    const air = () => page.evaluate(() => ({ title: window.__icarus.session.hud()?.title, time: window.app.settings.timeOfDay, wind: [window.app.settings.windFrom, window.app.settings.windSpeed] }));
+    await page.click('.card[data-mode="search"]');
+    await sleep(300);
+    await page.keyboard.press('Enter');
+    await sleep(800);
+    const teltet = await air();
+    check(teltet.title === 'Search · Teltet' && Math.abs(teltet.time - 23) < 0.1 && teltet.wind.join() === '90,2.5', `Enter starts the selected search in its own time and wind (${JSON.stringify(teltet)})`);
+    await page.evaluate(() => window.app.enterMenu());
+    await sleep(500);
+    await page.click('.card[data-mode="free"]');
+    await sleep(300);
+    await page.keyboard.press('Enter');
+    await sleep(800);
+    const back = await air();
+    check(back.title === 'Free flight' && back.wind.join() === '40,4', `the next flight is back in the menu's wind (${JSON.stringify(back)})`);
   } else {
     await page.evaluate(() => document.querySelector('.menu-body').scrollTop = 400);
     await sleep(300);
@@ -158,9 +200,24 @@ for (const [w, h, tag] of [[1920, 1080, 'desktop'], [390, 844, 'phone']]) {
     let cp = await pane(page);
     check(cp.on && cp.tiles === 9, `phone: Ring run opens the circuits over the menu (${JSON.stringify(cp)})`);
     await shot(page, `ui-${tag}-circuits`);
-    await page.click('[data-act="courses-back"]');
+    await page.click('[data-courses] [data-act="pane-back"]');
     await sleep(500);
     check(!(await pane(page)).on, 'phone: Back returns to the menu');
+    // the searches the same way
+    await page.click('.card[data-mode="search"]');
+    await sleep(500);
+    let sp = await searches(page);
+    check(sp.on && sp.tiles === 4, `phone: Search opens the searches over the menu (${JSON.stringify(sp)})`);
+    await shot(page, `ui-${tag}-searches`);
+    await page.click('[data-searches] [data-act="pane-back"]');
+    await sleep(500);
+    check(!(await searches(page)).on, 'phone: Back returns to the menu from the searches');
+    await page.click('.card[data-mode="search"]');
+    await sleep(400);
+    await page.click('.course-card[data-search="kayak"]');
+    await sleep(500);
+    sp = await searches(page);
+    check(!sp.on && sp.sel === 'kayak' && sp.card.startsWith('Kajakken'), `phone: a search selects it and returns to the menu (${JSON.stringify(sp)})`);
     await page.click('.card[data-mode="rings"]');
     await sleep(400);
     await page.click('.course-card[data-course="summits"]');

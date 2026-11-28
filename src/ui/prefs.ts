@@ -5,14 +5,17 @@ import type { FlightModel } from '../sim/aircraft.ts';
 import type { QualityName } from '../render/quality.ts';
 import type { TimePreset } from '../world/celestial.ts';
 import type { CourseId } from '../game/course.ts';
+import type { SearchId } from '../game/search.ts';
 
-export type MenuMode = 'free' | 'rings' | 'landing';
+export type MenuMode = 'free' | 'rings' | 'landing' | 'search';
 
 export interface Prefs {
   mode: MenuMode;
   start: StartPoint;
   /** the ring run's circuit */
   course: CourseId;
+  /** the search */
+  search: SearchId;
   time: TimePreset;
   model: FlightModel;
   quality: QualityName;
@@ -24,7 +27,7 @@ export interface Prefs {
   minimap: boolean;
 }
 
-const DEFAULTS: Prefs = { mode: 'free', start: 'runway', course: 'fjord', time: 'dusk', model: 'assisted', quality: 'medium', volume: 0.7, clouds: 0.45, windFrom: 40, windSpeed: 4, minimap: true };
+const DEFAULTS: Prefs = { mode: 'free', start: 'runway', course: 'fjord', search: 'boat', time: 'dusk', model: 'assisted', quality: 'medium', volume: 0.7, clouds: 0.45, windFrom: 40, windSpeed: 4, minimap: true };
 const KEY = 'icarus.prefs.v1';
 
 function load(): Prefs {
