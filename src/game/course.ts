@@ -84,7 +84,7 @@ export function waterSection(x: number, z: number, nx: number, nz: number): { cx
   return { cx: x + nx * mid, cz: z + nz * mid, width: hi - lo };
 }
 
-export type CourseId = 'fjord' | 'summits' | 'islands' | 'gorge' | 'splash' | 'aurora' | 'stairs' | 'mail';
+export type CourseId = 'fjord' | 'summits' | 'islands' | 'gorge' | 'splash' | 'aurora' | 'stairs' | 'tour' | 'mail';
 
 export interface CourseDef {
   id: CourseId;
@@ -123,6 +123,12 @@ export const COURSES: readonly CourseDef[] = [
     id: 'stairs',
     name: 'Trappa',
     blurb: 'A spiral staircase: climb ring by ring over the fjord mouth from the water to 3,500 feet, then on up to the Hestskar mountain strip. Full power all the way.',
+  },
+  {
+    id: 'tour',
+    name: 'Rundturen',
+    blurb: 'The grand tour: past the islets, up the north-west fjord climbing to 2,500 feet, through the notch at its head, across the high valley, and down into the main fjord.',
+    parScale: 0.95,
   },
   {
     id: 'mail',
@@ -214,6 +220,21 @@ const STAIRS_GATES: readonly [number, number, number][] = [
 ];
 
 /**
+ * Rundturen's gates (x, height, z), the grand tour: from the open sea north past the round islet and
+ * the crown-shaped one in the north-west fjord's mouth, east up that fjord (low through its open
+ * half, then climbing at 7.5 % as it narrows between walls 500–900 m high), up the gully at its head to
+ * the notch into the high valley between it and the main fjord (760 m, the ground at 680), across that
+ * valley, and off its lip down into the main fjord at 15 % to finish low in the north arm.
+ */
+const TOUR_GATES: readonly [number, number, number][] = [
+  [-6500, 60, -1500], [-6000, 60, -2800], [-5900, 60, -4000], [-5100, 60, -5250], [-3700, 60, -5640],
+  [-2304, 140, -5640], [-1135, 230, -5775], [29, 320, -6072], [1182, 410, -6405], [2331, 500, -6749],
+  [3450, 585, -6600], [4747, 690, -5955], [5560, 760, -4880], [5270, 740, -3800], [5350, 690, -2750],
+  [6200, 650, -2230], [6700, 610, -1300], [7450, 600, -250], [8300, 400, 700], [9400, 250, 650],
+  [10300, 120, -100], [10250, 75, -1300], [10250, 70, -2500],
+];
+
+/**
  * Postruta's gates (x, height, z), from the Hestskar mountain strip (798 m) to the Vatne lake strip
  * (95 m): down across the main fjord's mouth and the coastal plain past Vika, over the bay, south along
  * the peninsula's west coast and round its tip, across the southern fjord and up the channel to the
@@ -267,6 +288,7 @@ export function buildCourse(id: CourseId = 'fjord'): Gate[] {
             : id === 'splash' ? gatesThrough(SPLASH_GATES, undefined, SPLASH_LANES)
               : id === 'aurora' ? gatesThrough(AURORA_GATES)
                 : id === 'stairs' ? gatesThrough(STAIRS_GATES)
+                  : id === 'tour' ? gatesThrough(TOUR_GATES)
           : id === 'mail' ? gatesThrough(MAIL_GATES, landingPoint(stripIndex('south')))
             : fjordGates();
     cached.set(id, gates);

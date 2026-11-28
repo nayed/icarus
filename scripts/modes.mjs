@@ -121,6 +121,17 @@ r = await waitResult(300000, async () => {
 });
 check(r && r.success && r.title === 'Trappa' && r.metrics[1].value === '22 / 22', `clean run: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
 
+console.log('\n== ring run on Rundturen, the grand tour, autopilot');
+await open('rings', '&course=tour');
+await page.evaluate(() => window.__icarus.session.autoRings(0));
+shots = 0;
+r = await waitResult(360000, async () => {
+  const h = await page.evaluate(() => window.__icarus.session.hud());
+  if (shots === 0 && h.timerSub?.startsWith('Gate 13')) { shots++; await shot(page, 'mode-tour-notch'); }
+  else if (shots === 1 && h.timerSub?.startsWith('Gate 20')) { shots++; await shot(page, 'mode-tour-dive'); }
+});
+check(r && r.success && r.title === 'Rundturen' && r.metrics[1].value === '23 / 23', `clean run: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
+
 console.log('\n== mail run on Postruta: take off from Hestskar, the gates, land on Vatne, autopilot');
 await open('rings', '&course=mail');
 hud = await page.evaluate(() => window.__icarus.session.hud());
