@@ -1,12 +1,14 @@
-// The ring-run circuits (COURSES, in the order the menu shows them). Fjordruta runs down the main fjord and into the north arm,
-// generated from the fjord polylines and recentred on the actual water in each cross-section.
-// Tinderunden goes round the highest summit (1530 m) at 800–1190 m, through the pass and the saddle
-// between it and the ridges around it: placed by hand, each gate as low as the ground under it and
-// the legs to it allow, and no leg climbing more than 7 % (the aircraft climbs at about 11 %).
-// Holmeleia goes round the big island off the coast at 55–70 m over the sea, Gjelet down a narrow
-// gorge, Plaskruta up the main fjord with splash lanes to touch the water in, and Postruta is a mail
-// run from one strip to another, all placed by hand.
-// tests/game.test.ts checks both for clearance and flies them with the autopilot.
+// The ring-run circuits (COURSES, in the order the menu shows them). Fjordruta runs down the main
+// fjord and into the north arm, generated from the fjord polylines and recentred on the actual water
+// in each cross-section. The others are placed by hand: Tinderunden round the highest summit (1530 m)
+// at 800–1190 m, through the pass and the saddle beside it, each gate as low as the ground under it
+// and the legs to it allow, no leg climbing more than about 7.3 % (the aircraft climbs at about 11 %);
+// Holmeleia round the big island off the coast at 55–70 m over the sea; Gjelet down a narrow gorge;
+// Plaskruta up the main fjord with splash lanes to touch the water in; Nordlysruta at night, diving
+// into the north arm; Trappa, a climbing spiral up to the Hestskar strip; Rundturen, the grand tour
+// from the sea through a notch into the main fjord; and Postruta, a mail run from one strip to
+// another. A new one also needs its branch in buildCourse() (an unknown id gets Fjordruta's gates).
+// tests/game.test.ts checks every circuit for clearance and flies each with the autopilot.
 import { FJORDS, SEA_LEVEL, STRIPS, headingDir, type StripDef } from '../world/params.ts';
 import { landingAim } from '../sim/scenarios.ts';
 import { terrainHeight } from '../world/terrain.ts';
@@ -297,8 +299,8 @@ export function buildCourse(id: CourseId = 'fjord'): Gate[] {
 }
 
 /**
- * A circuit's par (s): its gates flown at about 105 kt (coursePar), and on a mail run the final from
- * the last gate to the touchdown at about 64 kt.
+ * A circuit's par (s): its gates flown at about 105 kt (coursePar), times its parScale; on a mail run
+ * (no parScale) plus the final from the last gate to the touchdown at about 64 kt.
  */
 export function parFor(id: CourseId): number {
   const gates = buildCourse(id);

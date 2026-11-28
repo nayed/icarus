@@ -2,6 +2,7 @@
 //   ?force=nowebgl2   pretend WebGL2 is missing
 //   ?force=nofloat    pretend float/half-float colour buffers are missing (LDR path)
 //   ?force=logdepth   use a logarithmic depth buffer instead of reversed-Z
+//   ?force=noatlas    skip the terrain atlas (handled in src/render/worldRenderer.ts)
 
 export interface Capabilities {
   webgl2: boolean;

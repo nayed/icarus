@@ -12,7 +12,7 @@ import { MUTED } from './palette.ts';
 /** room around a course on its tile (m) */
 const PAD = 900;
 
-/** "14 gates", "11 gates + 3 splashes", "14 gates + landing", "13 gates at night". */
+/** "14 gates", "11 gates + 3 splashes", "14 gates + landing", "17 gates at night". */
 export function courseContents(id: CourseId): string {
   const gates = buildCourse(id);
   const lanes = gates.filter((g) => g.lane).length;

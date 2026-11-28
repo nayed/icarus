@@ -174,7 +174,7 @@ export interface MailInput {
 
 /**
  * A mail run: half the time against par (as a ring run), half the landing (as the landing mode). A
- * crash is an F; a landing off the strip, wheels up or not stopped on it, or no landing at all, at
+ * crash or no landing at all is an F; a landing off the strip, wheels up or not stopped on it, at
  * best a D.
  */
 export function gradeMail(m: MailInput): ModeResult {

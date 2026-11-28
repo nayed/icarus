@@ -12,7 +12,8 @@ not part of this repository.
 ## Run
 - `npm install`, then `npm run dev` (http://localhost:5173). `npm run build` / `npm run preview` for production.
 - `npm test`: vitest (pure TS: clipmap tiling and drawn-surface continuity, flat runways, water mirror,
-  the three flight models, grading, forest tiling, resolution scaling, map view and coverage).
+  the three flight models, grading, forest tiling, resolution scaling, map view and coverage, the
+  ring-run circuits, best runs).
 - Browser checks (Playwright, headless Chromium on the real GPU through ANGLE/EGL; `ICARUS_GPU=swiftshader`
   forces software rendering):
   - `npm run parity`: GPU ↔ CPU terrain (GLSL vs TS, and the real clipmap meshes rasterised vs `drawnHeight()`)
@@ -33,13 +34,16 @@ not part of this repository.
   smoke test; on `main` it then deploys `dist/` to GitHub Pages (https://nayed.github.io/icarus/).
   The heavier browser checks need a real GPU and stay local.
   - `npm run perf`: GPU time (timer queries), main-thread time and frame interval per preset and view
+  - `npm run profile`: per-pass GPU timings by reading pixels back after each pass; misleading on
+    integrated GPUs (they change clocks when the pipeline stalls), so measure with `npm run perf`
 - URL flags: `?q=low|medium|high`, `?t=dawn|day|golden|dusk|night|<hours>`, `?mode=free|rings|landing`
   with `&start=runway|water|air` (skips the menu; `&strip=coastal|mountain|north|east|south` picks the
   strip, `&water=x,z,heading` the spot on the water and `&air=x,y,z,heading` the one in the air, else
   they are random; `&course=fjord|summits|islands|gorge|splash|aurora|stairs|tour|mail` the ring run's circuit, else Fjordruta),
   `?model=arcade|assisted|simulation`, `?noui`, `?nohud`, `?debug` (test API on `window.__icarus`),
   `?cam=x,y,z,yaw,pitch`, `?force=nowebgl2|nofloat|logdepth|noatlas`.
-- Preferences (mode, start, time, model, quality, sliders, map on/off) persist in `localStorage`.
+- Preferences (mode, start, ring-run circuit, time, model, quality, sliders, map on/off) persist in
+  `localStorage`.
 
 ## Controls (physical keys; the labels in the game follow your keyboard layout)
 | | |
@@ -60,7 +64,7 @@ not part of this repository.
 | Controls | I: pauses on the list of keys (the pause screen's Controls tab); I again flies on. In the menu it opens the controls sheet |
 | Restart | Backspace |
 
-Menu: Enter flies; Esc on the results card goes back to the menu.
+Menu: Enter flies. On the results card, Enter retries and Esc goes back to the menu.
 
 ## Modes and flight models
 - Free flight: start on an airstrip, on the water, or in the air. The airstrip is picked at
@@ -106,8 +110,8 @@ Menu: Enter flies; Esc on the results card goes back to the menu.
     main fjord into the high basin south of it, through the pass between it and the south-west ridge,
     along its west wall above the north arm, into the valley behind it, and back south through the
     saddle north-east of it. Placed by hand, each gate as low as the ground under it and the legs to it
-    allow, at least 30 m above the ground along every straight leg, and no leg climbing more than 7 %
-    (the aircraft climbs at about 11 %). Below the clouds (base 1550 m).
+    allow, at least 30 m above the ground along every straight leg, and no leg climbing more than
+    about 7.3 % (the aircraft climbs at about 11 %). Below the clouds (base 1550 m).
   - Holmeleia (par 5:09): clockwise round the hook-shaped island off the fjord's mouth, 55–70 m over
     the sea and 300–650 m off its shores: west through the 750 m sound between it and the round island
     to its south, through the gap by the islet south-west of it, north along its west coast, round its
@@ -151,7 +155,8 @@ Menu: Enter flies; Esc on the results card goes back to the menu.
     runs from the first gate to the touchdown; the par is the gates at about 105 kt plus the final at
     about 64 kt. Graded half on the time against par, half on the landing (graded as in the landing
     mode): a crash is an F, a landing off the strip, wheels up or not stopped on it, at best a D.
-    Coming to rest anywhere before the last gate ends the run, as not landed.
+    Coming to rest anywhere before the last gate ends the run as not landed, an F, like a crash; so
+    does no landing at all.
 - Arcade: rate-command attitude, protected stall. Assisted: real aerodynamics with auto-trim, turn
   coordination, wing leveller and stall protection. Simulation: raw aerodynamics with no protections
   (propeller torque, P-factor and adverse yaw are left for the pilot).
@@ -238,7 +243,7 @@ grow on a strip, within 35 m of it or 250 m past its ends.
     It shares that panel with the list of keys: Map and Controls tabs; P opens on the map, I on the keys.
 
 ## Verification (this machine: Intel Lunar Lake iGPU, Linux, headless Chromium through ANGLE/EGL)
-- `npm test`: 106 tests pass. Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
+- `npm test`: 163 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
   landings on all five strips and on the water, landings from each strip's final in the landing mode,
   take-offs in every listed direction from every strip, water takeoff, take-offs from random spots on
   the water and a minute's flight on from random spots in the air, both in random winds up to 15 m/s,
@@ -248,7 +253,10 @@ grow on a strip, within 35 m of it or 250 m past its ends.
   ground on the way ahead, drifting with the wind, and around, checked at full detail and twice as
   densely as the picker samples; below the clouds; 6 km apart), the landing finals (on the glide path, 2
   km out or more, well above the ground), grading, forest tiling, scaler behaviour, the map's view
-  transform, readouts and track, and what the first map covers.
+  transform, readouts and track, what the first map covers; every ring-run circuit (gate spacing,
+  climbs under 8 %, clearance of rings and legs, below the clouds, splash lanes on deep water, a clear
+  run-in, the autopilot flying it clean with each model, landing on a mail run's strip), and best runs
+  (kept, ranked, per circuit, unreadable storage).
 - Keyboard flight tests (real key events, from the coastal strip), all three models:
   - runway rest ≤ 0.16 mm drift in 10 s
   - keyboard takeoff (liftoff after 240–280 m at ~70 kt)
@@ -257,7 +265,7 @@ grow on a strip, within 35 m of it or 250 m past its ends.
   - autoland, then rest after rollout
   - lowest contact point never more than the tyre compression (≤ 0.16 m) below the drawn surface
 - Modes:
-  - autopilot ring runs 14/14: Fjordruta (B, 5:20.1), Tinderunden (A, 5:38.7), Holmeleia (B, 5:53.3),
+  - autopilot ring runs, every gate passed: Fjordruta (B, 5:20.1), Tinderunden (A, 5:38.7), Holmeleia (B, 5:53.3),
     Gjelet (B, 3:12.0), Plaskruta (A, 6:31.6, three splashes at 156–169 fpm),
     Nordlysruta (B, 5:59.1), Trappa (B, 8:18.2), Rundturen (10:08.9, an A at par 9:03, a B since
     its par went to 8:36); the mail run Postruta from take-off to landing (A, 7:13.0, landing 81); in the

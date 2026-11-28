@@ -47,9 +47,13 @@ live in NOTES.md; keep them current when behaviour changes.
   runway start and landing). The landing mode flies in along the strip's heading from `approachStart()`
   (`src/sim/scenarios.ts`): `tests/landing.test.ts` checks the final is clear and lands on it.
 - Ring-run circuits are `COURSES` in `src/game/course.ts` (the menu's circuit pane lists them), with any
-  number of gates; a gate can be a splash lane (`lane`), and a course a mail run (`mail`). A new one
-  needs the course tests (`tests/game.test.ts`: spacing, climbs under 8 %, clearance, lanes on deep
-  water, the autopilot flying it clean with each model) and room on the first map (`tests/chart.test.ts`).
+  number of gates; a gate can be a splash lane (`lane`), and a course a mail run (`mail`), flown at a
+  fixed time of day (`time`) or with a tighter par (`parScale`). A new one needs its branch in
+  `buildCourse()` (an unknown id silently gets Fjordruta's gates, and its tests pass on those), the
+  course tests (`tests/game.test.ts`: spacing, climbs under 8 %, clearance, lanes on deep water, the
+  autopilot flying it clean with each model), room on the first map (`tests/chart.test.ts`), and the
+  browser scripts' circuit count (tiles and best-run slots in `scripts/uishots.mjs`, a clean run in
+  `scripts/modes.mjs`).
 - Free flights on the water and in the air start at random spots (`src/world/waterStart.ts`,
   `src/world/airStart.ts`), checked on the CPU terrain. The water checks assume a lift-off within 700 m
   and seas no rougher than `MAX_SEA`: retune them with the flight model or the waves (the tests fly
@@ -61,8 +65,8 @@ live in NOTES.md; keep them current when behaviour changes.
   `logdepthbuf_vertex`, which needs `<common>`.
 - Browser scripts drive the app through `window.__icarus` (`?debug`, `src/debug/hooks.ts`); update it
   when app or session APIs change.
-- Measure performance with `npm run perf`. Per-pass readPixels profiling misleads on integrated GPUs
-  (they change clocks when the pipeline stalls).
+- Measure performance with `npm run perf`. Per-pass readPixels profiling (`npm run profile`) misleads on
+  integrated GPUs (they change clocks when the pipeline stalls).
 
 ## Workflow
 - After a change: typecheck, `npm test`, and the browser scripts that cover it. For anything visual,

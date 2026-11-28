@@ -1,4 +1,5 @@
-// Game modes: free flight, the fjord ring run and the graded landing.
+// Game modes: free flight, the ring run (its circuits, and the mail run that ends with a landing) and
+// the graded landing.
 import * as THREE from 'three';
 import type { App, StartPoint } from '../app.ts';
 import { buildCourse, courseDef, coursePar, courseStart, gateEnds, parFor, stripIndex, type Gate } from './course.ts';
@@ -161,11 +162,6 @@ void main() {
 }
 `;
 
-/**
- * A ring run: the gates against the clock, from the first gate to the last. A mail run (a course with
- * `mail`) starts on a runway instead, and its clock runs on past the last gate to the touchdown on the
- * strip at the other end, graded with the landing.
- */
 /** A splash touchdown harder than this (fpm) costs 5 s. */
 const HARD_SPLASH = 600;
 
@@ -183,6 +179,11 @@ function laneBuoys(lane: { half: number; halfWidth: number }): THREE.BufferGeome
   return geo;
 }
 
+/**
+ * A ring run: the gates against the clock, from the first gate to the last. A mail run (a course with
+ * `mail`) starts on a runway instead, and its clock runs on past the last gate to the touchdown on the
+ * strip at the other end, graded with the landing.
+ */
 export class RingRun extends GameMode {
   readonly kind = 'rings' as const;
   readonly course = courseDef(this.app.course);
