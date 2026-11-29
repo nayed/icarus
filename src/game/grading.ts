@@ -11,7 +11,7 @@ export interface Metric {
 }
 
 export interface ModeResult {
-  mode: 'rings' | 'landing' | 'search' | 'free';
+  mode: 'rings' | 'landing' | 'search' | 'glide' | 'free';
   title: string;
   grade: Grade;
   /** headline number (time or score) */
@@ -260,6 +260,56 @@ export function gradeSearch(s: SearchInput): ModeResult {
       { label: 'Touchdown', value: done ? `${Math.round(fpm)} fpm` : '—', score: done ? sinkS / 100 : 0 },
       { label: 'Wings level', value: done ? `${Math.abs(s.bank).toFixed(1)}°` : '—', score: done ? bankS / 100 : 0 },
       { label: 'Par', value: formatTime(s.par), score: done ? Math.min(1, s.par / Math.max(s.time, 1)) : 0 },
+    ],
+  };
+}
+
+export interface GlideInput {
+  /** where it came down: the strip's name, or 'the water' */
+  where: string;
+  /** the first touchdown: sink rate (m/s, positive down), bank (deg), bounces after it */
+  sinkRate: number;
+  bank: number;
+  bounces: number;
+  /** came to rest where it should: on the strip, or afloat */
+  stopped: boolean;
+  /** what went wrong besides a crash (off the strip, wheels up on it, gear down on the water), or '' */
+  fault: string;
+  crashed: boolean;
+  crashReason: string;
+  /** from the engine stopping to coming to rest (s), and the way flown over the ground meanwhile (m) */
+  seconds: number;
+  distance: number;
+}
+
+/**
+ * Engine out: down safely is the point. A crash, or a touchdown on the wrong surface or with the gear
+ * the wrong way, is an F; otherwise the touchdown is graded (sink rate, wings level, bounces), and
+ * coming to rest on the strip or afloat counts too.
+ */
+export function gradeGlide(g: GlideInput): ModeResult {
+  const fpm = g.sinkRate * 196.85;
+  const sinkS = curve(fpm, [[0, 100], [180, 100], [350, 85], [500, 65], [700, 40], [900, 15], [1200, 0]]);
+  const bankS = curve(Math.abs(g.bank), [[0, 100], [2, 100], [5, 70], [9, 30], [14, 0]]);
+  const down = !g.crashed && !g.fault;
+  const restS = g.stopped ? 100 : 0;
+  const score = down ? Math.max(0, Math.round(sinkS * 0.55 + bankS * 0.2 + restS * 0.25 - g.bounces * 12)) : 0;
+  const grade: Grade = down ? gradeFromScore(score) : 'F';
+  const m = Math.floor(g.seconds / 60);
+  const s = Math.round(g.seconds - m * 60);
+  return {
+    mode: 'glide',
+    title: 'Engine out',
+    score,
+    grade,
+    headline: down ? String(score) : 'DNF',
+    subtitle: g.crashed ? g.crashReason : g.fault || (g.bounces > 0 ? `Down on ${g.where}, after ${g.bounces} bounce${g.bounces > 1 ? 's' : ''}` : `Down on ${g.where}`),
+    success: down,
+    metrics: [
+      { label: 'Glided', value: `${(g.distance / 1000).toFixed(1)} km in ${m}:${String(s).padStart(2, '0')}`, score: down ? 1 : 0 },
+      { label: 'Sink rate', value: g.crashed ? '—' : `${Math.round(fpm)} fpm`, score: down ? sinkS / 100 : 0 },
+      { label: 'Wings level', value: g.crashed ? '—' : `${Math.abs(g.bank).toFixed(1)}°`, score: down ? bankS / 100 : 0 },
+      { label: 'Came to rest', value: g.stopped ? (g.where === 'the water' ? 'afloat' : 'on the strip') : 'no', score: restS / 100 },
     ],
   };
 }

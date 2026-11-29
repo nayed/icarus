@@ -148,7 +148,7 @@ const APPROACH = { from: 300, to: 3500, step: 100, sides: [0, -75, 75, -150, 150
 /** the landing line passes this far from the pickup (the nearer first) */
 const BESIDE = [100, 170];
 /** headings tried, from straight into the wind outwards: never more than 70° off it */
-const OFF_WIND = [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60, 70, -70];
+export const OFF_WIND = [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60, 70, -70];
 /**
  * a tent: the shore within 300 m of the spot drawn, the tent on the first ground 15–80 m up from it
  * that is 1–60 m high and fairly flat (no more than 1.6 m up or down 4 m away), the pickup 35 m off it

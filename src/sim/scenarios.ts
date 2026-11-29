@@ -943,3 +943,184 @@ export function searchRun(
   const p = r.ac.pos;
   return { found, pickedUp: picked, touchdownFpm, minAgl, crashed: r.ac.crashed, crashReason: r.ac.crashReason, phase: pilot.phase, distance: Math.hypot(p.x - spot.pickup.x, p.z - spot.pickup.z) };
 }
+
+/** What the glide autopilot needs of an engine-out target (src/game/glide.ts). */
+export interface GlideLanding {
+  kind: 'strip' | 'water';
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  key: { x: number; y: number; z: number };
+  /** how far further out than the key point the final's line is clear (m) */
+  room: number;
+}
+
+/**
+ * The autopilot with the engine out, knowing its target: at best glide (`best`, m/s: the speed held
+ * with the elevator, no power) along the way to where the final begins, onto the final there, down it
+ * with flaps out while above a 6° path to the aim point (slower, steeper) and in while below it, the
+ * flare from 9 m (as ApproachController's), then the rollout: brakes on a strip, the bows held up on
+ * the water. The gear goes down for a strip and up for the water at once. Used by the glide tests here
+ * and by the in-browser hook. High for the final, it begins the final further out along its line (up
+ * to `room`), and past that circles where it is (where the ground around is well below it).
+ */
+export class GlidePilot {
+  phase: 'glide' | 'orbit' | 'final' | 'flare' | 'rollout' = 'glide';
+  touchdown: Touchdown | null = null;
+  private readonly t: GlideLanding;
+  private readonly best: number;
+  private readonly ap = new Autopilot();
+  private readonly w = new THREE.Vector3();
+  private readonly key: RingGate;
+  private readonly aim: RingGate;
+  /** how much further out than the key point the final begins, to glide off height to spare (m) */
+  private extra = 0;
+  private extraAt = -1e9;
+
+  constructor(t: GlideLanding, best: number) {
+    this.t = t;
+    this.best = best;
+    const [dx, dz] = headingDir(t.heading);
+    this.key = { ...t.key, nx: dx, nz: dz, radius: 30 };
+    this.aim = { x: t.x, y: t.y, z: t.z, nx: dx, nz: dz, radius: 30 };
+  }
+
+  onTouchdown(t: Touchdown): void {
+    if (!this.touchdown && this.phase !== 'glide') {
+      this.touchdown = t;
+      this.phase = 'rollout';
+    }
+  }
+
+  /** The vertical speed that holds `speed` with the elevator alone: faster than wanted, sink less (from the present one). */
+  private hold(ias: number, speed: number, ac: Aircraft): number {
+    return clamp(ac.vel.y + (ias - speed) * 0.6, -15, 2);
+  }
+
+  update(ac: Aircraft, env: WorldEnv, inp: PilotInput, dt: number): void {
+    const t = ac.telemetry(env);
+    const strip = this.t.kind === 'strip';
+    const heading = (h: number) => ((((h - t.heading) % 360) + 540) % 360) - 180;
+    inp.throttle = 0;
+    inp.gearDown = strip;
+    if (this.phase === 'rollout') {
+      const ts = ac.time - (this.touchdown?.time ?? ac.time);
+      inp.brake = strip && ts > 2 ? 1 : 0;
+      // (on the water: flaps up, no lift left to skip off the waves on, the bows held up)
+      if (!strip) inp.flapNotch = 2;
+      inp.roll = clamp(-t.bank * 0.05, -1, 1);
+      inp.pitch = clamp(((strip ? (ts < 3 ? 4 - ts * 1.5 : -1) : 6) - t.pitch) * 0.1 - ac.omega.x * (strip ? 0.8 : 1.4), -1, 1);
+      inp.yaw = clamp(heading(this.t.heading) * 0.04 + ac.omega.y * 1.5, -1, 1);
+      return;
+    }
+    const w = env.wind(ac.pos.x, ac.pos.y, ac.pos.z, ac.time, this.w);
+    if (this.phase === 'flare') {
+      // hold off just above the surface, sinking slower the lower it gets, while the speed bleeds away
+      const s = ringSteer(ac, this.key, this.aim, 0, w);
+      const vs = -(0.1 + Math.max(t.agl, 0) * 0.12);
+      this.ap.update(ac, { heading: s.heading, vs, speed: 0, throttle: 0, maxBank: 8 }, t.ias, dt, inp);
+      // (the elevator straight from the sink rate: the autopilot's pitch loop is too slow to round out)
+      inp.pitch = clamp((vs - t.vs) * 0.25 - ac.omega.x * 0.6, -1, 1);
+      return;
+    }
+    if (this.phase === 'glide' || this.phase === 'orbit') {
+      // high for the key point at this glide? Begin the final further out along its line, so the
+      // straight glide in loses the rest; more than its clear line allows: circle here first, if the
+      // ground around is well below (re-planned twice a second)
+      if (ac.time - this.extraAt > 0.5) {
+        this.extraAt = ac.time;
+        // (the height it would arrive with, from a cautious glide ratio of 9.5 over the ground in the
+        // wind along the way: the sink and ground speed of the moment mislead in a turn)
+        const d = Math.hypot(this.key.x - ac.pos.x, this.key.z - ac.pos.z) || 1;
+        const along = (w.x * (this.key.x - ac.pos.x) + w.z * (this.key.z - ac.pos.z)) / d;
+        const gs = Math.max(this.best * 1.05 + along * 1.1, 10);
+        const arrive = ac.pos.y - d / ((9.5 * gs) / this.best);
+        // (aiming to arrive 60 m high: too high is flaps, too low is a field short of the strip)
+        const want = Math.max(0, (arrive - this.key.y - 60) * 10);
+        // (never out past the aircraft itself: the final's line is behind it then)
+        const before = (this.key.x - ac.pos.x) * this.key.nx + (this.key.z - ac.pos.z) * this.key.nz;
+        const cap = Math.min(this.t.room, Math.max(0, before - 600));
+        this.extra = Math.min(want, cap);
+        // (circling drifts with the wind: in more than a light one it carries the aircraft off the way it was checked along)
+        let room = want > cap + (this.phase === 'orbit' ? 0 : 300) && Math.hypot(w.x, w.z) < 5;
+        for (let k = 0; k < 12 && room; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          for (const r of [200, 400, 600]) if (terrainHeight(ac.pos.x + Math.cos(a) * r, ac.pos.z + Math.sin(a) * r, 6) > ac.pos.y - 200) room = false;
+        }
+        if (room) this.phase = 'orbit';
+        else if (this.phase === 'orbit') this.phase = 'glide';
+      }
+      if (this.phase === 'orbit') {
+        inp.flapNotch = 0;
+        this.ap.update(ac, { heading: (ac.heading + 40) % 360, vs: this.hold(t.ias, this.best, ac), speed: this.best, throttle: 0, maxBank: 25 }, t.ias, dt, inp);
+        return;
+      }
+      // straight for where the final begins (crabbed into the wind): the way the start was checked along
+      const gx = this.key.x - this.key.nx * this.extra;
+      const gz = this.key.z - this.key.nz * this.extra;
+      const dist = Math.hypot(gx - ac.pos.x, gz - ac.pos.z) || 1;
+      const s = ringSteer(ac, ac.pos, { x: gx, y: this.key.y, z: gz, nx: (gx - ac.pos.x) / dist, nz: (gz - ac.pos.z) / dist, radius: 30 }, 0, w);
+      inp.flapNotch = 0;
+      this.ap.update(ac, { heading: s.heading, vs: this.hold(t.ias, this.best, ac), speed: this.best, throttle: 0, maxBank: 30 }, t.ias, dt, inp);
+      const along = (gx - ac.pos.x) * this.key.nx + (gz - ac.pos.z) * this.key.nz;
+      if (along < 100 || dist < 250) this.phase = 'final';
+      return;
+    }
+    // the final: flaps and a slower glide while above the path, clean at best glide while on or below it
+    const s = ringSteer(ac, this.key, this.aim, 0, w);
+    const toAim = (this.aim.x - ac.pos.x) * this.aim.nx + (this.aim.z - ac.pos.z) * this.aim.nz;
+    const path = this.t.y + 2.4 + Math.max(toAim, 0) * Math.tan((6 * Math.PI) / 180);
+    // (fast enough to flare without power: the speed is all there is to round out with;
+    // full flaps when high, and for the last 60 m unless low; low, clean at best glide: flaps would steepen it)
+    const high = ac.pos.y > path + 8;
+    const low = ac.pos.y < path - 5;
+    // (onto the water a notch less, and faster: the floats want a flatter, slower touchdown, and with
+    // full flaps the round-out runs out of angle of attack)
+    const short = t.agl < 60 && !low;
+    const water = this.t.kind === 'water' && short && !high;
+    const flaps = high || short;
+    inp.flapNotch = water ? 1 : flaps ? 2 : 0;
+    // (well above the path and not yet near the ground: faster with full flaps, more drag, steeper)
+    const steep = ac.pos.y > path + 30 && t.agl > 150;
+    this.ap.update(ac, { heading: s.heading, vs: this.hold(t.ias, steep ? 42 : water ? 36 : flaps ? 34 : low ? this.best : 38, ac), speed: 0, throttle: 0, maxBank: 20 }, t.ias, dt, inp);
+    // (the hold-off from higher over the water, for a slower touchdown; on a strip later, so as not to float past it)
+    if (t.agl < (this.t.kind === 'water' ? 25 : 15)) this.phase = 'flare';
+  }
+}
+
+/**
+ * An engine-out flight from `start` (AIR_SPEED, 62 % power, gear down, flaps up, as the mode places
+ * it): straight on for `failAfter` seconds, then the engine stops and GlidePilot flies to `target`,
+ * until the aircraft has stopped (or crashed, or `limit` seconds). Reports the first touchdown, and
+ * where it came to rest.
+ */
+export function glideRun(model: FlightModel, start: { x: number; y: number; z: number; heading: number }, target: GlideLanding, wind: { from: number; speed: number }, best: number, failAfter = 4, limit = 600): { touchdown: Touchdown | null; crashed: boolean; crashReason: string; stopped: boolean; onRunway: boolean; afloat: boolean; minAgl: number; seconds: number } {
+  const r = makeRig(model);
+  r.env.setWind(wind.from, wind.speed);
+  placeInAir(r.ac, r.env, start, AIR_SPEED);
+  r.ac.configure(true, 0);
+  Object.assign(r.inp, { throttle: 0.62, gearDown: true, flapNotch: 0 });
+  const pilot = new GlidePilot(target, best);
+  r.ac.onTouchdown = (t) => pilot.onTouchdown(t);
+  let minAgl = Infinity;
+  let still = 0;
+  const n = Math.round(limit / SIM_DT);
+  let i = 0;
+  for (; i < n && !r.ac.crashed; i++) {
+    r.env.follow(r.ac.pos.x, r.ac.pos.z);
+    const now = i * SIM_DT;
+    if (now < failAfter) r.ap.update(r.ac, { heading: start.heading, altitude: start.y, speed: AIR_SPEED }, r.ac.telemetry(r.env).ias, SIM_DT, r.inp);
+    else {
+      r.ac.engineOn = false;
+      pilot.update(r.ac, r.env, r.inp, SIM_DT);
+    }
+    r.ac.step(SIM_DT, r.inp, r.env);
+    if (pilot.phase === 'glide') minAgl = Math.min(minAgl, r.ac.telemetry(r.env).agl);
+    const contact = r.ac.wheelsOnGround + r.ac.keelOnGround + r.ac.keelInWater > 0;
+    still = contact && Math.hypot(r.ac.vel.x, r.ac.vel.z) < 0.6 ? still + SIM_DT : 0;
+    if (still > 1.5) break;
+  }
+  const p = r.ac.pos;
+  return { touchdown: pilot.touchdown, crashed: r.ac.crashed, crashReason: r.ac.crashReason, stopped: still > 1.5, onRunway: r.env.onRunway(p.x, p.z), afloat: r.ac.keelInWater > 0, minAgl, seconds: i * SIM_DT };
+}
