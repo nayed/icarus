@@ -97,7 +97,7 @@ export class Search extends GameMode {
     }
     const { area, spot } = this.plan;
     const inArea = Math.hypot(ac.pos.x - area.x, ac.pos.z - area.z) < area.r;
-    if (inArea && !this.inArea && this.foundAt < 0) this.say('The search area. Low and slow: listen for them.', 'info', 4);
+    if (inArea && !this.inArea && this.heardAt < 0) this.say('The search area. Low and slow: listen for them.', 'info', 4);
     this.inArea = inArea;
     // they hear the engine: a moment to get the signal out, then smoke or a flare
     const dist = Math.hypot(ac.pos.x - spot.x, ac.pos.y - this.lostY, ac.pos.z - spot.z);
@@ -192,7 +192,7 @@ export class Search extends GameMode {
     };
     if (!this.result) {
       if (found) h.target = { label: LABEL[spot.lost], ...this.aim(spot.pickup.x, this.lostY + 1, spot.pickup.z) };
-      // the way to the circle, until they have signalled (then it is theirs to see)
+      // the way to the circle, until they have signaled (then it is theirs to see)
       else if (!this.inArea && this.heardAt < 0) h.target = { label: 'AREA', ...this.aim(area.x, 0, area.z) };
     }
     return h;
