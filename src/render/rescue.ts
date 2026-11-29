@@ -159,6 +159,21 @@ void main() {
 `;
 
 /**
+ * The scene's materials, made once and kept: every search draws the same few, and disposing one whose
+ * shader is still compiling (in parallel, KHR_parallel_shader_compile) leaves three asking WebGL about a
+ * deleted program.
+ */
+const materials = new Map<string, THREE.ShaderMaterial>();
+function shared(key: string, make: () => THREE.ShaderMaterial): THREE.ShaderMaterial {
+  let m = materials.get(key);
+  if (!m) {
+    m = make();
+    materials.set(key, m);
+  }
+  return m;
+}
+
+/**
  * A pool of camera-facing puffs: position and size (m), color and alpha, set each frame. A depth-only
  * twin drawn right after them marks where they are dense (the flare's core, thick smoke): the cloud
  * pass marches each pixel's ray only up to the scene's depth, and without it would draw clouds far
@@ -185,7 +200,7 @@ class Puffs {
     const defines: Record<string, string> = {};
     if (glow) defines.GLOW = '';
     if (ldr) defines.LDR_OUTPUT = '';
-    const material = (depthOnly: boolean) => new THREE.ShaderMaterial({
+    const material = (depthOnly: boolean) => shared(`puff ${glow} ${depthOnly} ${ldr}`, () => new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: PUFF_VERT,
       fragmentShader: ATMOSPHERE_GLSL + SKYVIEW_SAMPLE_GLSL + GLOBALS_GLSL + OUTPUT_GLSL + PUFF_FRAG,
@@ -195,7 +210,7 @@ class Puffs {
       depthWrite: depthOnly,
       colorWrite: !depthOnly,
       blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
+    }));
     this.mesh = new THREE.Mesh(this.geo, material(false));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = glow ? 710 : 690;
@@ -232,8 +247,6 @@ class Puffs {
 
   dispose(): void {
     this.geo.dispose();
-    (this.mesh.material as THREE.Material).dispose();
-    (this.depth.material as THREE.Material).dispose();
   }
 }
 
@@ -297,7 +310,7 @@ export class RescueScene {
   private readonly floating: boolean;
 
   constructor(readonly spot: SearchSpot, ldr: boolean) {
-    this.mat = planeShaderMaterial(ldr);
+    this.mat = shared(`lost ${ldr}`, () => planeShaderMaterial(ldr));
     this.floating = spot.lost !== 'tent';
     const geo = spot.lost === 'boat' ? boat() : spot.lost === 'kayak' ? kayak() : tent();
     this.lost = new THREE.Mesh(forShader(geo), this.mat);
@@ -437,7 +450,6 @@ export class RescueScene {
   dispose(): void {
     this.lost.geometry.dispose();
     this.person?.geometry.dispose();
-    this.mat.dispose();
     this.smoke.dispose();
     this.glow.dispose();
   }
