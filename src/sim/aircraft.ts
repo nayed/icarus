@@ -497,8 +497,9 @@ export class Aircraft {
     const ias = this.indicatedAirspeed();
     this.overspeed = ias > AIRCRAFT.vne && this.wheelsOnGround === 0;
     if (ias > AIRCRAFT.vBreak) this.crash('overspeed: structural failure');
+    // (only in the air: a touchdown's jolt on the wheels or the floats has its own limits)
     const g = Math.abs(this.accel.y / G + 1);
-    if (g > 7.5 && this.wheelsOnGround === 0) this.crash('over-g: structural failure');
+    if (g > 7.5 && this.wheelsOnGround + this.keelInWater + this.keelOnGround === 0) this.crash('over-g: structural failure');
   }
 
   crash(reason: string): void {
