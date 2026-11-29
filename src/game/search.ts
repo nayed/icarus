@@ -16,7 +16,7 @@ export type SearchId = 'boat' | 'kayak' | 'tent' | 'random';
 /** what is lost: a fishing boat, a kayak, hikers camped on a shore */
 export type Lost = 'boat' | 'kayak' | 'tent';
 
-/** The circle they are in: its centre and radius (m). */
+/** The circle they are in: its center and radius (m). */
 export interface SearchArea {
   x: number;
   z: number;
@@ -129,7 +129,7 @@ export interface SearchPlan {
   spot: SearchSpot;
 }
 
-// The checks (metres), on the terrain with 8 octaves (as the water starts' checks).
+// The checks (meters), on the terrain with 8 octaves (as the water starts' checks).
 const OCT = 8;
 /** the boat and the kayak float in water at least this deep, and the pickup off a shore is this deep */
 const DEPTH = { boat: 4, kayak: 3, pickup: 2.5 };
@@ -171,12 +171,13 @@ function openWater(x0: number, z0: number, x1: number, z1: number, depth: number
  */
 export function clearLanding(x: number, z: number, heading: number): boolean {
   const [dx, dz] = headingDir(heading);
-  // `a` metres along the line from (x, z), `b` metres to its right
+  // `a` meters along the line from (x, z), `b` meters to its right
   const at = (a: number, b: number) => h(x + dx * a - dz * b, z + dz * a + dx * b);
   for (const b of LANE.sides) for (let a = -TOUCHDOWN - LANE.before; a <= LANE.after; a += LANE.step) if (at(a, b) > -LANE.depth) return false;
   for (const b of APPROACH.sides) {
     for (let s = APPROACH.from; s <= APPROACH.to; s += APPROACH.step) {
-      if (at(-TOUCHDOWN - s, b) > s * APPROACH.slope - APPROACH.margin) return false;
+      const g = at(-TOUCHDOWN - s, b);
+      if (g > 0 && g > s * APPROACH.slope - APPROACH.margin) return false;
     }
   }
   const tx = x - dx * (TOUCHDOWN + PATTERN.turn);
