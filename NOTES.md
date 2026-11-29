@@ -167,7 +167,7 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
     the fjord (6 kt from 020°).
   - Teltet (par 6:53): hikers camped on the coast at the mouth of the north-west fjord, one of them
     hurt, at 23:00 under the aurora (5 kt from the east).
-  - Ukjent: a new circle each time (2.5–3 km, around water anywhere at least 4 km in from the first
+  - Ukjent: a new circle each time (2.5–3 km, around water anywhere at least 8 km in from the first
     map's edges), with a boat, a kayak or a tent in it, in the menu's time and wind; no best time.
 
   A search is flown in its own time of day and wind, so its best times compare (the next flight from
@@ -267,7 +267,7 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
 - `src/ui/chart.ts` draws it (one view transform for the terrain, the strips, the gates, the search
   area and the aircraft), for two maps:
   - the HUD's moving map: heading-up, 4 km to the rim, top right. The next gate, the landing aim point,
-    the search area or, once found, the lost beyond the rim shows as a caret on the rim. Two lines centred under it (in its corner when the map is
+    the search area or, once found, the lost beyond the rim shows as a caret on the rim. Two lines centered under it (in its corner when the map is
     off): the camera and the frame rate (counted over half a second), the time of day and
     the wind (where it blows from, in knots, and an arrow, heading-up like the map, for the way it
     blows: up is a tailwind).
@@ -329,7 +329,7 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     2 km out or more, on the centreline and the glide path, gear down; Restart keeps the strip
   - autopilot searches, each from a spot pinned by its seed: Sjarken (A, 3:28.7, after 3 skips on the
     swell), Kajakken (S, 2:39.7) and Teltet (A, 6:14.5). In each, in its own time and wind, they heard
-    it and signalled (orange smoke at Sjarken, a flare at dusk and at night), it found them, landed
+    it and signaled (orange smoke at Sjarken, a flare at dusk and at night), it found them, landed
     beside them and taxied alongside, and the first pickup was kept as the search's best; Retry drew a
     new spot. Ukjent drew its circle and start in the menu's time and wind. In a sweep of 10 spots per
     search with each flight model (`scripts/scratch`), the autopilot picked up all 90, the hardest

@@ -417,7 +417,7 @@ for (const [id, [name, time, wind, signal]] of Object.entries(SEARCH)) {
     if (!found && h.map?.search?.found) found = h;
     if (shots === 0 && found && h.timerSub === 'Taxi alongside') { shots++; await shot(page, `mode-search-${id}-taxi`); }
   });
-  check(!!heard && heard.startsWith(signal), `they heard it and signalled: "${heard}"`);
+  check(!!heard && heard.startsWith(signal), `they heard it and signaled: "${heard}"`);
   check(!!found && found.target?.label === { boat: 'BOAT', kayak: 'KAYAK', tent: 'HIKERS' }[id], `found, then the HUD points at them: ${found ? `${found.target?.label} ${found.target?.dist.toFixed(0)} m` : 'never'}`);
   check(r && r.success && r.title === name && r.metrics.some((m) => m.label === 'Found after' && m.value !== 'not found'), `picked up: ${r ? `${r.title} ${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
   check(r?.best?.isNew === true && (await page.textContent('.results .best')) === 'New best on this search', `the first pickup is the search's best: ${JSON.stringify(r?.best)}`);

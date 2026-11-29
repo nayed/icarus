@@ -36,7 +36,7 @@ void main() {
   vec2 c = gl_PointCoord - 0.5;
   float r = dot(c, c) * 4.0;
   float a = exp(-r * 3.0);
-  // alpha 1: three's additive blending scales the colour by it (at 0 the lamps added nothing)
+  // alpha 1: three's additive blending scales the color by it (at 0 the lamps added nothing)
   fragColor = vec4(vColor * a * uIntensity * vFade, 1.0);
 }
 `;

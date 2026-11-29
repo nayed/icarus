@@ -660,7 +660,7 @@ function openWaterTo(x0: number, z0: number, x1: number, z1: number): boolean {
 
 /**
  * A way from `from` to `to` over ground lower than `ceiling`: straight if it is clear, else the
- * shortest way on a 150 m grid around them (Dijkstra, eight neighbours), its corners cut wherever the
+ * shortest way on a 150 m grid around them (Dijkstra, eight neighbors), its corners cut wherever the
  * straight line is clear. The waypoints after `from`, ending with `to` (just `to` if there is no way).
  */
 export function lowWay(from: { x: number; z: number }, to: { x: number; z: number }, ceiling: number): { x: number; z: number }[] {
