@@ -497,15 +497,23 @@ export class UI {
     else if (act === 'resume') this.app.resume();
     else if (act === 'restart' || act === 'retry') this.app.restartSession();
     else if (act === 'menu') this.app.enterMenu();
-    else if (act === 'free') this.app.startSession('free', 'runway');
+    else if (act === 'free') {
+      this.menuSettings();
+      this.app.startSession('free', 'runway');
+    }
     else if (act === 'fullscreen') void toggleFullscreen();
+  }
+
+  /** The menu's time, model and wind (a search or a night circuit flown before set its own). */
+  private menuSettings(): void {
+    const p = this.prefs;
+    Object.assign(this.app.settings, { timeOfDay: TIME_PRESETS[p.time], model: p.model, windFrom: p.windFrom, windSpeed: p.windSpeed });
+    this.app.applySettings();
   }
 
   fly(): void {
     const p = this.prefs;
-    // the menu's time and wind (a search or a night circuit flown before set its own)
-    Object.assign(this.app.settings, { timeOfDay: TIME_PRESETS[p.time], model: p.model, windFrom: p.windFrom, windSpeed: p.windSpeed });
-    this.app.applySettings();
+    this.menuSettings();
     this.app.startSession(p.mode, p.start, { course: p.course, search: p.search });
   }
 
