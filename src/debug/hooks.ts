@@ -16,6 +16,7 @@ import { WATER_HOME, waterAt } from '../world/waterStart.ts';
 import { AIR_HOME } from '../world/airStart.ts';
 import { COURSES, type CourseId } from '../game/course.ts';
 import { FOUND, PATTERN, SEARCHES, type SearchId } from '../game/search.ts';
+import { BEST_GLIDE } from '../game/glide.ts';
 
 export interface ParityStats {
   count: number;
@@ -55,7 +56,7 @@ export function installDebugHooks(app: App): void {
     setCameraMode(m: CameraMode) {
       app.setCameraMode(m);
     },
-    /** Game sessions: 'free' | 'rings' | 'landing' | 'search'. */
+    /** Game sessions: 'free' | 'rings' | 'landing' | 'search' | 'glide'. */
     session: {
       /**
        * `where` picks a free flight's start or a landing's strip: a strip (its id), a spot on the water
@@ -63,9 +64,10 @@ export function installDebugHooks(app: App): void {
        * strip, the main fjord off it, the sea off its mouth; the mountain strip for a landing:
        * repeatable screenshots and timings); without it, one at random. For a ring run it is the
        * circuit ('home': the fjord one; without it, the last one flown); for a search the search
-       * ('home': Sjarken), with `seed` pinning where they are in it.
+       * ('home': Sjarken), with `seed` pinning where they are in it; for an engine-out flight `seed`
+       * pins where it starts.
        */
-      start(kind: 'free' | 'rings' | 'landing' | 'search', start: StartPoint = 'runway', model?: FlightModel, where?: StripDef['id'] | CourseId | SearchId | 'home' | { x: number; y?: number; z: number; heading: number }, seed?: number) {
+      start(kind: 'free' | 'rings' | 'landing' | 'search' | 'glide', start: StartPoint = 'runway', model?: FlightModel, where?: StripDef['id'] | CourseId | SearchId | 'home' | { x: number; y?: number; z: number; heading: number }, seed?: number) {
         if (model) {
           app.settings.model = model;
           app.applySettings();
@@ -121,6 +123,23 @@ export function installDebugHooks(app: App): void {
         if (!plan) return false;
         const pilot = new scenarios.SearchPilot(plan.spot, PATTERN);
         const inp = { ...app.controls.input, gearDown: false, flapNotch: 0 };
+        app.inputOverride = inp;
+        const prevTd = app.ac.onTouchdown;
+        app.ac.onTouchdown = (t) => {
+          prevTd?.(t);
+          pilot.onTouchdown(t);
+        };
+        app.onSimStep.push(() => pilot.update(app.ac, app.env, inp, SIM_DT));
+        return true;
+      },
+      /** Where an engine-out flight starts, and the landing it was placed for. */
+      glideStart: () => (app.glideStart ? { ...app.glideStart } : null),
+      /** Fly the engine-out glide with the autopilot (input override), down to the landing it was placed for. */
+      autoGlide() {
+        const s = app.glideStart;
+        if (!s) return false;
+        const pilot = new scenarios.GlidePilot(s.target, BEST_GLIDE);
+        const inp = { ...app.controls.input };
         app.inputOverride = inp;
         const prevTd = app.ac.onTouchdown;
         app.ac.onTouchdown = (t) => {

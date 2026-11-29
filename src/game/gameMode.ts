@@ -5,7 +5,7 @@ import type { App } from '../app.ts';
 import type { ModeResult } from './grading.ts';
 import type { ModeMap } from '../ui/chart.ts';
 
-export type ModeKind = 'free' | 'rings' | 'landing' | 'search' | 'attract';
+export type ModeKind = 'free' | 'rings' | 'landing' | 'search' | 'glide' | 'attract';
 
 export interface ModeHud {
   title: string;

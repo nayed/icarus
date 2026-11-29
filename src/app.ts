@@ -23,6 +23,7 @@ import { WATER_HOME, pickWaterStart, waterAt, type WaterStart } from './world/wa
 import { AIR_HOME, AIR_SPEED, pickAirStart, type AirStart } from './world/airStart.ts';
 import { createMode, type GameMode, type ModeKind } from './game/modes.ts';
 import { SEARCHES, planSearch, seededRandom, type SearchId, type SearchPlan } from './game/search.ts';
+import { pickGlideStart, type GlideStart } from './game/glide.ts';
 import { Track } from './game/track.ts';
 import { COURSES, type CourseId } from './game/course.ts';
 import type { ModeResult } from './game/grading.ts';
@@ -112,6 +113,8 @@ export class App {
   /** the search, and this run of it: drawn anew for every start, a restart too (where they are is the point) */
   search: SearchId = 'boat';
   searchPlan: SearchPlan | null = null;
+  /** where the engine fails, and the landing it was placed for: a new one each time, a restart keeps it */
+  glideStart: GlideStart | null = null;
   /** the spot 'water' starts use (WATER_HOME until one is drawn): a new free flight draws one at random */
   waterStart: WaterStart | null = null;
   /** the same for 'air' starts (AIR_HOME until one is drawn) */
@@ -287,13 +290,16 @@ export class App {
    * wind; one in the air a spot well away from the last. A restart (`again`) keeps the strip or the
    * spot, and `strip`, `water` or `air` chooses it. A ring run flies `course`, or the last one; a
    * search `search` (or the last one), with them somewhere new in it every time (`seed` pins where).
+   * An engine-out flight starts somewhere new, well away from the last (`seed` pins it); a restart
+   * keeps it.
    */
   startSession(kind: ModeKind, start: StartPoint = this.sessionStart, opts: { strip?: number; water?: WaterStart; air?: AirStart; course?: CourseId; search?: SearchId; seed?: number; again?: boolean } = {}): void {
     if (opts.course) this.course = opts.course;
     if (opts.search) this.search = opts.search;
-    if (kind === 'search') {
-      const rand = opts.seed !== undefined && Number.isFinite(opts.seed) ? seededRandom(opts.seed) : Math.random;
-      this.searchPlan = planSearch(this.search, { from: this.settings.windFrom, speed: this.settings.windSpeed }, rand);
+    const rand = opts.seed !== undefined && Number.isFinite(opts.seed) ? seededRandom(opts.seed) : Math.random;
+    if (kind === 'search') this.searchPlan = planSearch(this.search, { from: this.settings.windFrom, speed: this.settings.windSpeed }, rand);
+    if (kind === 'glide' && (!opts.again || !this.glideStart || opts.seed !== undefined)) {
+      this.glideStart = pickGlideStart(this.settings.windFrom, this.settings.windSpeed, this.env.baseWind, rand, opts.seed !== undefined ? undefined : this.glideStart ?? undefined);
     }
     if ((kind === 'free' && start === 'runway') || kind === 'landing') {
       if (opts.strip !== undefined) this.startStrip = opts.strip;

@@ -7,7 +7,7 @@ import type { ModeHud } from '../game/modes.ts';
 import { AIRCRAFT } from '../sim/config.ts';
 import type { WorldMap } from '../render/worldMap.ts';
 import { ACC, ACC_RGB, ALERT, ALERT_RGB, INK, MUTED, FAINT, PANEL, FONT } from './palette.ts';
-import { drawTerrain, drawStrips, drawGates, drawSearch, drawAircraft, toScreen, label, type ChartView } from './chart.ts';
+import { drawTerrain, drawStrips, drawGates, drawSearch, drawReach, drawAircraft, toScreen, label, type ChartView } from './chart.ts';
 
 export interface HudInput {
   tel: Telemetry;
@@ -753,6 +753,7 @@ export class Hud {
     drawStrips(c, view, mm?.strip ?? -1);
     if (mm?.gates && mm.gateStates) drawGates(c, view, mm.gates, mm.gateStates);
     if (mm?.search) drawSearch(c, view, mm.search);
+    if (mm?.reach) drawReach(c, view, i.aircraftPos.x, i.aircraftPos.z, mm.reach);
     c.restore();
     c.strokeStyle = 'rgba(255,255,255,0.16)';
     c.lineWidth = 1;

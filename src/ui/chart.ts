@@ -28,6 +28,8 @@ export interface ModeMap {
   strip?: number;
   /** the search area, and where they are once found */
   search?: { area: SearchArea; found?: { x: number; z: number } };
+  /** with the engine out: how far a glide still reaches from the aircraft (m) */
+  reach?: number;
 }
 
 /** Canvas position of the world point (x, z). */
@@ -202,6 +204,25 @@ export function drawSearch(c: CanvasRenderingContext2D, v: ChartView, s: NonNull
     c.fill();
     if (labels) label(c, 'FOUND', fx, fy - 18, 12, ACC);
   }
+  c.restore();
+}
+
+/** How far a glide still reaches: a dashed ring around the aircraft at (x, z), `r` metres out. */
+export function drawReach(c: CanvasRenderingContext2D, v: ChartView, x: number, z: number, r: number, labels = false): void {
+  const [sx, sy] = toScreen(v, x, z);
+  const rr = r * v.scale;
+  c.save();
+  c.beginPath();
+  c.arc(sx, sy, rr, 0, Math.PI * 2);
+  c.setLineDash([3, 5]);
+  c.strokeStyle = 'rgba(6,8,11,0.6)';
+  c.lineWidth = 3.5;
+  c.stroke();
+  c.strokeStyle = `rgba(${ACC_RGB},0.9)`;
+  c.lineWidth = 1.6;
+  c.stroke();
+  c.setLineDash([]);
+  if (labels) label(c, 'GLIDE RANGE', sx, sy - rr - 12, 12, ACC);
   c.restore();
 }
 

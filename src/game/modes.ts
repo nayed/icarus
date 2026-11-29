@@ -1,9 +1,11 @@
 // Game modes: free flight, the ring run (its circuits, and the mail run that ends with a landing) and
-// the graded landing; what they share is in gameMode.ts, and the search in searchMode.ts.
+// the graded landing; what they share is in gameMode.ts, the search in searchMode.ts, and the
+// engine-out glide in glideMode.ts.
 import * as THREE from 'three';
 import type { App, StartPoint } from '../app.ts';
 import { GameMode, type ModeHud, type ModeKind } from './gameMode.ts';
 import { Search } from './searchMode.ts';
+import { EngineOut } from './glideMode.ts';
 import { buildCourse, courseDef, coursePar, courseStart, gateEnds, parFor, stripIndex, type Gate } from './course.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { gradeLanding, gradeMail, gradeRings, formatTime, type LandingInput } from './grading.ts';
@@ -603,5 +605,6 @@ export function createMode(app: App, kind: ModeKind, start: StartPoint = 'runway
   if (kind === 'rings') return new RingRun(app);
   if (kind === 'landing') return new Landing(app);
   if (kind === 'search') return new Search(app);
+  if (kind === 'glide') return new EngineOut(app);
   return new FreeFlight(app, start);
 }

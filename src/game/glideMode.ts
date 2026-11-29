@@ -1,0 +1,141 @@
+// Engine out: a cruise from a random spot in the air (App.startSession draws it, pickGlideStart), the
+// engine coughing and stopping a few seconds in, and a glide down to an airstrip, gear down, or to calm
+// water, gear up. Graded on getting down safely and the touchdown (gradeGlide); the maps show how far
+// a glide still reaches.
+import { GameMode, type ModeHud } from './gameMode.ts';
+import { BEST_GLIDE, FAIL_AFTER, GLIDE_RATIO, type GlideStart } from './glide.ts';
+import { formatTime, gradeGlide } from './grading.ts';
+import { placeInAir } from '../sim/scenarios.ts';
+import { AIR_SPEED } from '../world/airStart.ts';
+import { STRIPS } from '../world/params.ts';
+import { runwayLocal } from '../sim/environment.ts';
+import type { Touchdown } from '../sim/aircraft.ts';
+
+/** the engine's last seconds: off, a cough back to life, off for good (s after the start) */
+const SPUTTER = [0, 0.5, 1.1];
+/** a touchdown after less than this long in the air (s) is a bounce of the same landing */
+const BOUNCE = 4;
+/** given up after this long (s) */
+const LIMIT = 900;
+
+export class EngineOut extends GameMode {
+  readonly kind = 'glide' as const;
+  readonly start: GlideStart = this.app.glideStart!;
+  /** when the engine stopped for good (s), or -1 */
+  failedAt = -1;
+  private td: Touchdown | null = null;
+  /** the strip it touched down on (index into STRIPS), or -1 */
+  private strip = -1;
+  private bounces = 0;
+  private still = 0;
+  private distance = 0;
+  private readonly last = { x: 0, z: 0 };
+  /** when it ended (s), or -1 */
+  private endAt = -1;
+
+  begin(): void {
+    const app = this.app;
+    // cruising, gear down and flaps up, as a free flight in the air starts
+    placeInAir(app.ac, app.env, this.start, AIR_SPEED);
+    app.controls.reset(0.62, true, 0);
+    app.startFlightAt();
+    app.ac.onTouchdown = (t) => this.touchdown(t);
+    this.last.x = app.ac.pos.x;
+    this.last.z = app.ac.pos.z;
+    this.say('Cruising. Keep an eye on the engine.', 'info', 3);
+  }
+
+  private touchdown(t: Touchdown): void {
+    if (this.failedAt < 0) return;
+    if (this.td && this.app.ac.airborneTime < BOUNCE) {
+      this.bounces++;
+      return;
+    }
+    if (this.td) return;
+    this.td = t;
+    this.strip = t.onRunway ? STRIPS.findIndex((_, i) => {
+      const l = runwayLocal(i, t.x, t.z);
+      return Math.abs(l.along) <= STRIPS[i].halfLength + 5 && Math.abs(l.across) <= STRIPS[i].halfWidth + 5;
+    }) : -1;
+    const fpm = Math.round(t.sinkRate * 196.85);
+    this.say(`Touchdown ${fpm} fpm`, fpm < 350 ? 'good' : fpm < 700 ? 'info' : 'warn', 3);
+  }
+
+  override simStep(dt: number): void {
+    if (this.result) return;
+    const app = this.app;
+    const ac = app.ac;
+    const now = app.simTime;
+    if (ac.crashed) {
+      this.finish();
+      return;
+    }
+    // the engine coughs and stops; from then on the throttle does nothing
+    const t = now - FAIL_AFTER;
+    if (t >= 0) {
+      ac.engineOn = t >= SPUTTER[0] && t < SPUTTER[1] ? false : t >= SPUTTER[2] ? false : true;
+      if (t >= SPUTTER[2] && this.failedAt < 0) {
+        this.failedAt = now;
+        app.audio.motor(0.4);
+        this.say(`ENGINE FAILURE · best glide ${Math.round(BEST_GLIDE * 1.944)} kt. A strip, gear down, or calm water, gear up.`, 'warn', 8);
+      }
+    }
+    if (this.failedAt >= 0) this.distance += Math.hypot(ac.pos.x - this.last.x, ac.pos.z - this.last.z);
+    this.last.x = ac.pos.x;
+    this.last.z = ac.pos.z;
+    // over once at rest for a moment after touching down
+    const contact = ac.wheelsOnGround + ac.keelOnGround + ac.keelInWater > 0;
+    this.still = this.td && contact && Math.hypot(ac.vel.x, ac.vel.z) < 0.6 ? this.still + dt : 0;
+    if (this.still > 1.5 || now > LIMIT) this.finish();
+  }
+
+  private finish(): void {
+    const app = this.app;
+    this.endAt = app.simTime;
+    const ac = app.ac;
+    const td = this.td;
+    const water = !!td?.onWater;
+    const where = water ? 'the water' : this.strip >= 0 ? `the ${STRIPS[this.strip].name}` : 'the ground';
+    // what went wrong: put down off a strip, wheels up on one, gear down on the water, or not at all
+    let fault = '';
+    if (!td) fault = ac.crashed ? '' : 'Never landed';
+    else if (!water && this.strip < 0) fault = 'Off-field landing: not a strip';
+    else if (!water && !td.gearDown) fault = 'Wheels up on the strip: floats damaged';
+    else if (water && td.gearDown) fault = 'Gear down on the water';
+    const stopped = !ac.crashed && (water ? ac.keelInWater > 0 : app.env.onRunway(ac.pos.x, ac.pos.z) && Math.hypot(ac.vel.x, ac.vel.z) < 0.6);
+    if (!fault && td && !water && !stopped) fault = 'Ran off the strip';
+    this.result = gradeGlide({
+      where,
+      sinkRate: td?.sinkRate ?? 0,
+      bank: td?.bank ?? 0,
+      bounces: this.bounces,
+      stopped,
+      fault,
+      crashed: ac.crashed,
+      crashReason: ac.crashReason,
+      seconds: this.failedAt >= 0 ? app.simTime - this.failedAt : 0,
+      distance: this.distance,
+    });
+  }
+
+  override frame(): void {
+    this.gearAdvice();
+  }
+
+  /** How far a glide still reaches in still air (m): the height above the sea at a cautious glide ratio. */
+  private reach(): number {
+    return Math.max(0, this.app.ac.pos.y - 30) * GLIDE_RATIO * 0.85;
+  }
+
+  hud(): ModeHud {
+    const failed = this.failedAt >= 0;
+    const down = !!this.td;
+    return {
+      title: 'Engine out',
+      timer: formatTime(failed ? (this.endAt >= 0 ? this.endAt : this.app.simTime) - this.failedAt : 0),
+      timerSub: !failed ? 'Cruise' : down ? 'Down: come to a stop' : `Best glide ${Math.round(BEST_GLIDE * 1.944)} kt`,
+      map: failed && !down ? { reach: this.reach() } : {},
+      ...this.currentPrompt(),
+    };
+  }
+}
