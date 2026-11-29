@@ -27,6 +27,7 @@ const MODE_INFO: Record<MenuMode, { t: string; d: (p: Prefs) => string }> = {
       return `${s.random ? 'Somewhere new each time' : `${s.name}, par ${searchParLabel(p.search)}`}: find them, land on the water, and taxi alongside.`;
     },
   },
+  glide: { t: 'Engine out', d: () => 'The engine quits a few seconds in. Glide down to an airstrip, gear down, or to calm water, gear up.' },
 };
 const MODEL_INFO: Record<FlightModel, string> = {
   arcade: 'Rate controls, protected stalls and speeds, forgiving touchdowns. Point and fly.',
@@ -97,7 +98,7 @@ export class UI {
           <div class="menu-body">
           <h1 class="brand">ICARUS</h1>
           <div class="brand-sub">Fjord flights at the edge of night</div>
-          <div class="section"><div class="label">Mode</div><div class="cards" data-group="mode"></div>
+          <div class="section"><div class="label">Mode</div><div class="cards" data-group="mode"></div><div class="seg-note mode-note" data-note="mode"></div>
             <div class="seg sub-seg" data-group="start"></div></div>
           <div class="section"><div class="label">Time of day <span class="hint" data-hint="time"></span></div><div class="seg" data-group="time"></div></div>
           <div class="section"><div class="label">Flight model</div><div class="seg" data-group="model"></div><div class="seg-note" data-note="model"></div></div>
@@ -234,6 +235,8 @@ export class UI {
       .join('');
     this.seg('start', [['runway', 'Airstrip'], ['water', 'On the water'], ['air', 'Airborne']], p.start);
     (this.root.querySelector('[data-group="start"]') as HTMLElement).style.display = p.mode === 'free' ? '' : 'none';
+    // (where the cards are titles only, the chosen mode's line goes under them)
+    (this.root.querySelector('[data-note="mode"]') as HTMLElement).textContent = MODE_INFO[p.mode].d(p);
     this.seg('time', (Object.keys(TIME_PRESETS) as TimePreset[]).map((t) => [t, TIME_LABEL[t]] as [TimePreset, string]), p.time);
     (this.root.querySelector('[data-hint="time"]') as HTMLElement).textContent = hhmm(TIME_PRESETS[p.time]);
     this.seg('model', [['arcade', 'Arcade'], ['assisted', 'Assisted'], ['simulation', 'Simulation']], p.model);
@@ -336,7 +339,7 @@ export class UI {
       ? `Ring run · ${courseDef(this.app.course).name}`
       : this.app.sessionKind === 'search'
         ? `Search · ${this.app.searchPlan?.def.name ?? ''}`
-        : this.app.sessionKind === 'landing' ? 'Landing' : 'Free flight';
+        : this.app.sessionKind === 'glide' ? 'Engine out' : this.app.sessionKind === 'landing' ? 'Landing' : 'Free flight';
     (this.root.querySelector('[data-pause-sub]') as HTMLElement).textContent = `${title} · ${formatTime(this.app.simTime).replace(/\.\d+$/, '')} in the air`;
     void s;
     this.syncSliders();

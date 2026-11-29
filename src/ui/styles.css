@@ -148,6 +148,8 @@ button, input { font: inherit; color: inherit; }
 .seg button:hover { color: var(--text); }
 .seg button.on { background: var(--accent); color: var(--accent-ink); }
 .seg-note { margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 1.45; min-height: 2.9em; }
+/* the chosen mode's line, shown only where the mode cards are titles only (short screens) */
+.mode-note { display: none; }
 .sub-seg { margin-top: 10px; }
 
 .btn {
@@ -359,8 +361,10 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px 
   .brand-sub { margin: 12px 0 22px; }
   .section { margin-bottom: 17px; }
   .card { padding: 11px 16px 11px 18px; }
-  /* four modes: only the chosen one says what it is */
-  .card:not(.on) .d { display: none; }
+  /* five modes: titles two by two, the chosen one's line under them */
+  .cards { grid-template-columns: 1fr 1fr; }
+  .card .d { display: none; }
+  .mode-note { display: block; }
   .controls-sheet { top: 28px; left: 488px; }
   .course-pane { top: 28px; left: 488px; width: min(760px, calc(100vw - 516px)); }
 }
@@ -372,9 +376,9 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px 
   .menu-body { padding-bottom: 10px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent); }
   .section > .label { margin-bottom: 7px; }
   .card .d { display: none; }
-  /* (titles only: two by two) */
-  .cards { grid-template-columns: 1fr 1fr; }
-  .card { padding: 9px 16px 9px 18px; }
+  /* (titles only, no line under them: five modes in three rows) */
+  .mode-note { display: none; }
+  .card { padding: 6px 14px 6px 16px; }
   .card .t { font-size: 19px; }
   .seg button { padding: 7px 6px; }
   .seg-note { min-height: 0; margin-top: 6px; font-size: 12.5px; }
