@@ -17,7 +17,8 @@ live in NOTES.md; keep them current when behaviour changes.
 - Browser checks, headless Chromium; each fails on any console error, shader error or failed request:
   - `npm run parity`: terrain identical on CPU and GPU
   - `node scripts/flight.mjs [--models=simulation]`: keyboard flight tests per flight model
-  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts, the searches
+  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts, the searches,
+    engine-out glides
   - `node scripts/uishots.mjs`: menu → flight → pause → results flow, desktop and phone
   - `node scripts/fallbacks.mjs`: `?force=nowebgl2|nofloat|logdepth`
   - `node scripts/maps.mjs`: the map image, the HUD's moving map and the pause screen's chart
@@ -62,6 +63,10 @@ live in NOTES.md; keep them current when behaviour changes.
   them up with each model), room on the first map (`tests/chart.test.ts`), and the browser scripts' search
   count (tiles and best-run slots in `scripts/uishots.mjs`, a pickup in `scripts/modes.mjs`). Scripts pin
   where they are with `&seed=` or `session.start('search', start, model, id, seed)`.
+- Engine-out starts (`pickGlideStart()` in `src/game/glide.ts`) are placed for a target the autopilot's
+  `GlidePilot` (`src/sim/scenarios.ts`) can land on with the engine stopped: the glide ratio, best glide
+  speed and calm-water limit there were measured with the flight model; retune them with it (the tests
+  and `scripts/modes.mjs` glide from seeded starts in several winds).
 - Free flights on the water and in the air start at random spots (`src/world/waterStart.ts`,
   `src/world/airStart.ts`), checked on the CPU terrain. The water checks assume a lift-off within 700 m
   and seas no rougher than `MAX_SEA`: retune them with the flight model or the waves (the tests fly

@@ -13,12 +13,13 @@ not part of this repository.
 - `npm install`, then `npm run dev` (http://localhost:5173). `npm run build` / `npm run preview` for production.
 - `npm test`: vitest (pure TS: clipmap tiling and drawn-surface continuity, flat runways, water mirror,
   the three flight models, grading, forest tiling, resolution scaling, map view and coverage, the
-  ring-run circuits, the searches, best runs).
+  ring-run circuits, the searches, engine-out starts and glides, best runs).
 - Browser checks (Playwright, headless Chromium on the real GPU through ANGLE/EGL; `ICARUS_GPU=swiftshader`
   forces software rendering):
   - `npm run parity`: GPU ↔ CPU terrain (GLSL vs TS, and the real clipmap meshes rasterised vs `drawnHeight()`)
   - `node scripts/flight.mjs`: keyboard flight tests for each flight model
-  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts, the searches
+  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts, the searches,
+    engine-out glides
   - `node scripts/uishots.mjs`: menu → flight → pause → results flow, desktop and phone
   - `node scripts/fallbacks.mjs`: no WebGL2, no float render targets, logarithmic depth
   - `node scripts/maps.mjs`: the map image against the terrain, the HUD map heading-up (its pixels
@@ -36,11 +37,12 @@ not part of this repository.
   - `npm run perf`: GPU time (timer queries), main-thread time and frame interval per preset and view
   - `npm run profile`: per-pass GPU timings by reading pixels back after each pass; misleading on
     integrated GPUs (they change clocks when the pipeline stalls), so measure with `npm run perf`
-- URL flags: `?q=low|medium|high`, `?t=dawn|day|golden|dusk|night|<hours>`, `?mode=free|rings|landing|search`
+- URL flags: `?q=low|medium|high`, `?t=dawn|day|golden|dusk|night|<hours>`, `?mode=free|rings|landing|search|glide`
   with `&start=runway|water|air` (skips the menu; `&strip=coastal|mountain|north|east|south` picks the
   strip, `&water=x,z,heading` the spot on the water and `&air=x,y,z,heading` the one in the air, else
   they are random; `&course=fjord|summits|islands|gorge|splash|aurora|stairs|tour|mail` the ring run's circuit, else Fjordruta;
-  `&search=boat|kayak|tent|random` the search, else Sjarken, and `&seed=<n>` where they are in it, else random),
+  `&search=boat|kayak|tent|random` the search, else Sjarken, and `&seed=<n>` where they are in it, else
+  random; for an engine-out flight `&seed=<n>` pins where it starts),
   `?model=arcade|assisted|simulation`, `?noui`, `?nohud`, `?debug` (test API on `window.__icarus`),
   `?cam=x,y,z,yaw,pitch`, `?force=nowebgl2|nofloat|logdepth|noatlas`.
 - Preferences (mode, start, ring-run circuit, search, time, model, quality, sliders, map on/off) persist
@@ -192,6 +194,25 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
     half on the last touchdown on the water before the pickup (sink rate, wings level, bounces after
     it). No pickup within three times the par, or a crash, is an F. The best runs are kept as the
     circuits' are (under `search.` and the search's id), except Ukjent's.
+- Engine out (`src/game/glideMode.ts`): a cruise from a random spot in the air (87 kt, 62 % power, gear
+  down, flaps up), and 4 s in the engine coughs, catches once and stops; the throttle does nothing after.
+  Glide down to an airstrip with the gear down, or to calm water with the gear up. Best glide is about
+  70 kt, a glide ratio of about 10.5 in still air, gear up or down. Every start has at least one of them
+  in reach (`src/game/glide.ts`): half the time a strip (with no more than 2 kt of tailwind and 12 kt of
+  crosswind on its final: in a wind that leaves none, any strip), else water deep, calm (a sea state of
+  0.3, calmer than a take-off needs: out on the open coast a glide landing skips off the swell; in a
+  strong wind, where nothing is that calm, the heads of the inner fjords) and with a clear landing into
+  the wind, as for the searches. The start is 3–7 km back from where that landing's
+  final begins (2 km out, 240 m up), on the side the final comes from (within 70°), heading roughly that
+  way (±40°), as high as a glide at three quarters of the glide ratio over the ground in this wind needs
+  plus 60 m, with the ground 60 m below the straight glide in and 150 m below the start, and under the
+  clouds; at least 5 km from the last start. Others may be in reach too: the choice is the pilot's.
+  Restart keeps the start.
+  - The maps show the glide range, a dashed ring around the aircraft: how far a glide still reaches in
+    still air, at 0.85 of the glide ratio, from its height above the sea.
+  - Graded on getting down: a crash, a touchdown off a strip on land, wheels up on a strip or gear down
+    on the water is an F. Otherwise the first touchdown (sink rate 55 %, wings level 20 %, bounces 12
+    points each) and coming to rest on the strip or afloat (25 %). It ends at rest, or after 15 minutes.
 - Arcade: rate-command attitude, protected stall. Assisted: real aerodynamics with auto-trim, turn
   coordination, wing leveller and stall protection. Simulation: raw aerodynamics with no protections
   (propeller torque, P-factor and adverse yaw are left for the pilot).
@@ -200,7 +221,9 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   is higher): the red line is 155 kt, and the airframe breaks up at 175 kt. Past the red line the HUD
   and the panel show OVERSPEED and a clacker sounds. Arcade and Assisted protect the speed: from about
   136 kt the nose comes up by itself and forward stick loses authority, and a dive steeper than 12°
-  eases out once the stick is released (Assisted's auto-trim would otherwise hold it).
+  eases out once the stick is released (Assisted's auto-trim would otherwise hold it). In the air the
+  airframe breaks above 7.5 g; a touchdown's jolt on the wheels or the floats has its own limits
+  instead (the floats break above about 670 fpm, 980 in Arcade).
 
 ## Airstrips
 | | where | elevation | runway | take-offs | landing | |
@@ -280,7 +303,7 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     It shares that panel with the list of keys: Map and Controls tabs; P opens on the map, I on the keys.
 
 ## Verification (this machine: Intel Lunar Lake iGPU, Linux, headless Chromium through ANGLE/EGL)
-- `npm test`: 191 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
+- `npm test`: 209 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
   landings on all five strips and on the water, landings from each strip's final in the landing mode,
   take-offs in every listed direction from every strip, water takeoff, take-offs from random spots on
   the water and a minute's flight on from random spots in the air, both in random winds up to 15 m/s,
@@ -296,8 +319,11 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   (60 spots each: in the circle, afloat in deep enough water or on dry ground by a shore, a clear
   landing beside them into the wind; spread over the circle; the start in the air heading for it, clear
   of the ground; a par of a few minutes; the autopilot from the start to the pickup with each model),
-  Ukjent's circles and starts in two winds, and the search grade; and best runs (kept, ranked, per
-  circuit and per search, unreadable storage).
+  Ukjent's circles and starts in two winds, and the search grade; engine-out starts in four winds (20
+  each: reachable at a cautious glide, the ground well below the way there, strips without a tailwind
+  or a strong crosswind, water calm and with a clear landing, different each time), a landing by the
+  autopilot with each model on a strip and on the water, and the engine-out grade; and best runs
+  (kept, ranked, per circuit and per search, unreadable storage).
 - Keyboard flight tests (real key events, from the coastal strip), all three models:
   - runway rest ≤ 0.16 mm drift in 10 s
   - keyboard takeoff (liftoff after 240–280 m at ~70 kt)
@@ -334,12 +360,19 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     new spot. Ukjent drew its circle and start in the menu's time and wind. In a sweep of 10 spots per
     search with each flight model (`scripts/scratch`), the autopilot picked up all 90, the hardest
     touchdown 562 fpm (a skip on Sjarken's swell)
+  - engine out, from two seeded starts in the default wind: the engine stops 5 s in at full throttle
+    (23 rpm), and the autopilot glides down onto Vika's strip (A, 82, 9.2 km in 4:28) and onto the
+    water (C, 63, 8.6 km in 5:58, after 2 skips); Retry keeps the start. In a sweep of 16 starts in each
+    of four winds (2–10 m/s) with each model (`scripts/scratch`), the autopilot came down safely 178
+    times in 192: of the rest, 7 were its touchdown on the water (too hard, or the nose dug in after a
+    skip) and 7 landings long on Botn's and Vatne's short strips into a 7 m/s headwind. Its technique,
+    not the starts: water without power is the harder choice for a pilot too
 - UI flow (menu → Enter → pause → slider → resume → results → menu, and I for the controls in the menu
   and in flight) at 1920×1080 and 390×844, with the circuits and searches panes (tiles, best runs,
   Back on a phone) and a search started from the menu in its own time and wind, the next flight back in
-  the menu's. The menu fits at 1920×1080, 1366×768 and 1280×800: up to 1120 px tall only the chosen
-  mode's card says what it is, and up to 860 px the four go two by two, titles only. Around 900 px tall
-  (1440×900, 1536×864) the settings scroll a little and Fly stays in view.
+  the menu's. The menu fits at 1920×1080, 1366×768 and 1280×800: up to 1120 px tall the five modes go
+  two by two, titles only, with the chosen one's line under them (up to 860 px without it). Around 900
+  px tall (1440×900, 1536×864) the settings scroll a little and Fly stays in view.
 - Fallbacks render with no console errors: `nowebgl2`, `nofloat`, `logdepth`, `nofloat,logdepth`.
 - Map: sea and land in the image match the CPU terrain at 99.95% of 6,359 samples (the rest are
   shoreline texels); the HUD map's pixels agree with the terrain around the aircraft at headings 60°, 95°

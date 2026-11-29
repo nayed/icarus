@@ -73,6 +73,9 @@ and its instrument panel, even the engine sound. There are no models, textures o
   map. Fly low over the search area: when they hear your engine they signal, with orange smoke by day
   or a red flare in the dark. Find them, land on the water beside them and taxi alongside. Where they
   are changes every time, the rest stays the same, and your best time on each search is kept.
+- **Engine out**: a few seconds into a cruise the engine coughs and stops. Glide down to an airstrip
+  with the gear down, or to calm water with the gear up. There is always one in reach, but the choice is
+  yours, and the map shows how far your glide still goes.
 
 <p>
   <img src="docs/screenshots/ring-run.jpg" alt="Lining up for gate 3 of the ring run" width="49%">
