@@ -1,6 +1,6 @@
 // Game modes end to end: ring run (clean on each circuit, the mail run with its landing, and corner-cutting), landing on the mountain strip (good and hard) and on
 // Hjelle, free-flight crash, free flight from a random airstrip, from a random spot on the water and from one in
-// the air, landings on a random strip, and each search flown to the pickup.
+// the air, landings on a random strip, each search flown to the pickup, and engine-out glides.
 import { startServer, launch, waitFrames, shot, report } from './harness.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
@@ -432,6 +432,31 @@ console.log('\n== Ukjent: a circle and a start drawn anywhere, in the menu\'s ti
 await open('search', '&search=random&seed=3');
 const uk = await page.evaluate(() => ({ s: window.__icarus.session.search(), hud: window.__icarus.session.hud(), time: window.app.settings.timeOfDay, wind: [window.app.settings.windFrom, window.app.settings.windSpeed].join(), agl: window.app.telemetry.agl }));
 check(uk.s?.name === 'Ukjent' && uk.hud?.title === 'Search · Ukjent' && uk.hud.target?.label === 'AREA' && Math.abs(uk.time - 16.55) < 0.1 && uk.wind === '40,4' && uk.agl > 120, `${uk.s?.spot.lost} somewhere in a ${uk.s?.area.r} m circle at (${uk.s?.area.x}, ${uk.s?.area.z}), ${(uk.hud?.target?.dist / 1000).toFixed(1)} km off, at ${uk.time.toFixed(2)} h in the menu's wind ${uk.wind}, ${uk.agl.toFixed(0)} m up`);
+
+// engine out: the engine coughs and stops a few seconds in, the throttle does nothing after, and the
+// autopilot glides down to the landing the start was placed for
+for (const seed of [7, 3]) {
+  console.log(`\n== engine out (start ${seed}): the engine stops, a glide down, autopilot`);
+  await open('glide', `&seed=${seed}`);
+  const gs = await page.evaluate(() => window.__icarus.session.glideStart());
+  hud = await page.evaluate(() => window.__icarus.session.hud());
+  check(hud?.title === 'Engine out' && hud.timerSub === 'Cruise' && gs, `cruising toward a ${gs?.target.kind} ${(Math.hypot(gs.target.key.x - gs.x, gs.target.key.z - gs.z) / 1000).toFixed(1)} km off, ${gs?.y} m up`);
+  await page.evaluate(() => window.__icarus.flight.input({ throttle: 1 }));
+  await page.evaluate(() => window.__icarus.flight.advance(7));
+  const dead = await page.evaluate(() => ({ rpm: window.app.ac.rpm, on: window.app.ac.engineOn, hud: window.__icarus.session.hud() }));
+  check(!dead.on && dead.rpm < 300 && dead.hud.prompt?.startsWith('ENGINE FAILURE') && dead.hud.map?.reach > 3000, `stopped 7 s in at full throttle: ${Math.round(dead.rpm)} rpm, "${dead.hud.prompt}", glide range ${(dead.hud.map?.reach / 1000).toFixed(1)} km`);
+  await page.evaluate(() => { window.__icarus.flight.input(null); window.__icarus.session.autoGlide(); });
+  shots = 0;
+  r = await waitResult(300000, async () => {
+    const st = await page.evaluate(() => window.__icarus.flight.state());
+    if (shots === 0 && st.agl < 40) { shots++; await shot(page, `mode-glide-${seed}-final`); }
+  });
+  check(r && r.success && r.title === 'Engine out', `down: ${r ? `${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
+  await page.keyboard.press('Enter');
+  await waitFrames(page, 3);
+  const again = await page.evaluate(() => ({ state: window.__icarus.session.state(), s: window.__icarus.session.glideStart() }));
+  check(again.state === 'flying' && again.s.x === gs.x && again.s.z === gs.z, `Retry keeps the start (${gs.x}, ${gs.z})`);
+}
 
 const ok = report(problems) && failures === 0;
 console.log(ok ? '\nMODE TESTS OK' : `\nMODE TESTS FAILED (${failures})`);
