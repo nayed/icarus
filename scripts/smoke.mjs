@@ -38,8 +38,10 @@ for (const force of ['', 'nofloat', 'logdepth']) {
     check(await page.evaluate(() => !!window.app.hud.mapBox), 'minimap drawn');
     // a search, with both signals going (their shaders compile only once drawn); the pause chart below
     // then draws its circle
+    await page.evaluate(() => window.__icarus.session.start('search', 'air', undefined, 'home', 1));
+    // (a frame first: the signals go up from where the boat is drawn)
+    await waitFrames(page, 2, T);
     await page.evaluate(() => {
-      window.__icarus.session.start('search', 'air', undefined, 'home', 1);
       window.app.session.scene.signal('smoke');
       window.app.session.scene.signal('flare');
     });
