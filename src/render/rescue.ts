@@ -135,22 +135,38 @@ void main() {
   // light dimmed by the haze on the way (the bloom does the rest)
   float red = exp(-r2 * 60.0) + 0.05 * exp(-r2 * 3.0) * (1.0 - r2) * (1.0 - r2);
   float hot = exp(-r2 * 500.0);
+#ifdef DEPTH_ONLY
+  if (red < 0.2) discard;
+  fragColor = vec4(0.0);
+#else
   vec3 col = (vCol.rgb * red + vec3(0.6, 0.3, 0.2) * vCol.r * hot) * vCol.a;
-  // (alpha 1: three's additive blending scales the colour by it)
-  fragColor = vec4(col * fogTransmittance(uCamPosF, vWorld), 1.0);
+  // (alpha 1: three's additive blending scales the color by it)
+  fragColor = vec4(finalOutput(col * fogTransmittance(uCamPosF, vWorld)).rgb, 1.0);
+#endif
 #else
   // smoke: soft and lumpy, lit by the sky and the sun or moon
   float lump = 0.72 + 0.28 * sin(vUv.x * 4.1 + vSeed * 40.0) * sin(vUv.y * 3.3 + vSeed * 23.0);
   float a = (1.0 - r2) * (1.0 - r2) * lump * vCol.a;
+#ifdef DEPTH_ONLY
+  if (a < 0.5) discard;
+  fragColor = vec4(0.0);
+  return;
+#endif
   vec3 lit = vCol.rgb * ((uSunColor + uMoonColor) * 0.6 / PI + envDiffuse(vec3(0.0, 1.0, 0.0)) * 0.75);
   fragColor = vec4(finalOutput(applyFog(lit, uCamPosF, vWorld)).rgb, a);
 #endif
 }
 `;
 
-/** A pool of camera-facing puffs: position and size (m), colour and alpha, set each frame. */
+/**
+ * A pool of camera-facing puffs: position and size (m), color and alpha, set each frame. A depth-only
+ * twin drawn right after them marks where they are dense (the flare's core, thick smoke): the cloud
+ * pass marches each pixel's ray only up to the scene's depth, and without it would draw clouds far
+ * behind a signal over it.
+ */
 class Puffs {
   readonly mesh: THREE.Mesh;
+  private readonly depth: THREE.Mesh;
   count = 0;
   private readonly pos: Float32Array;
   private readonly col: Float32Array;
@@ -169,20 +185,25 @@ class Puffs {
     const defines: Record<string, string> = {};
     if (glow) defines.GLOW = '';
     if (ldr) defines.LDR_OUTPUT = '';
-    const mat = new THREE.ShaderMaterial({
+    const material = (depthOnly: boolean) => new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: PUFF_VERT,
       fragmentShader: ATMOSPHERE_GLSL + SKYVIEW_SAMPLE_GLSL + GLOBALS_GLSL + OUTPUT_GLSL + PUFF_FRAG,
       uniforms: { ...globals },
-      defines,
+      defines: depthOnly ? { ...defines, DEPTH_ONLY: '' } : defines,
       transparent: true,
-      depthWrite: false,
+      depthWrite: depthOnly,
+      colorWrite: !depthOnly,
       blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
-    this.mesh = new THREE.Mesh(this.geo, mat);
+    this.mesh = new THREE.Mesh(this.geo, material(false));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = glow ? 710 : 690;
     this.mesh.layers.enable(1);
+    this.depth = new THREE.Mesh(this.geo, material(true));
+    this.depth.frustumCulled = false;
+    this.depth.renderOrder = this.mesh.renderOrder + 1;
+    this.mesh.add(this.depth);
   }
 
   begin(): void {
@@ -212,6 +233,7 @@ class Puffs {
   dispose(): void {
     this.geo.dispose();
     (this.mesh.material as THREE.Material).dispose();
+    (this.depth.material as THREE.Material).dispose();
   }
 }
 
@@ -225,7 +247,7 @@ interface Puff {
   /** size at birth and at the end (m) */
   s0: number;
   s1: number;
-  /** colour at birth and at the end, and peak alpha */
+  /** color at birth and at the end, and peak alpha */
   c0: readonly [number, number, number];
   c1: readonly [number, number, number];
   a: number;
@@ -233,7 +255,7 @@ interface Puff {
   drift: number;
 }
 
-/** orange smoke, fresh and thinned out; a flare's grey trail */
+/** orange smoke, fresh and thinned out; a flare's gray trail */
 const ORANGE = [1, 0.3, 0.03] as const;
 const PALE = [0.95, 0.56, 0.36] as const;
 const TRAIL = [0.85, 0.8, 0.78] as const;
@@ -338,7 +360,7 @@ export class RescueScene {
       const stbd = water(s.x - f[1] * 1.2, s.z + f[0] * 1.2);
       this.lost.position.set(s.x, (bow + stern + port + stbd) / 4 - (s.lost === 'boat' ? 0.25 : 0.05), s.z);
       this.lost.rotation.x = Math.atan2(bow - stern, 2 * len);
-      this.lost.rotation.z = Math.atan2(port - stbd, 2.4) * 0.8;
+      this.lost.rotation.z = Math.atan2(stbd - port, 2.4) * 0.8;
       this.from.set(s.x, this.lost.position.y + (s.lost === 'boat' ? 1.2 : 0.4), s.z);
     } else if (this.person) this.from.copy(this.person.position).setY(this.person.position.y + 1.2);
     // lights: the boat's masthead, the tent's lantern, the headlamp, at dusk and at night
@@ -389,7 +411,8 @@ export class RescueScene {
     // draw: the smoke far to near
     this.puffs.sort((a, b) => (b.x - cam.x) ** 2 + (b.y - cam.y) ** 2 + (b.z - cam.z) ** 2 - ((a.x - cam.x) ** 2 + (a.y - cam.y) ** 2 + (a.z - cam.z) ** 2));
     this.smoke.begin();
-    for (const p of this.puffs) {
+    // past the pool's capacity, leave out the farthest (the list runs far to near)
+    for (const p of this.puffs.slice(Math.max(0, this.puffs.length - this.smoke.capacity))) {
       const t = p.age / p.life;
       const a = p.a * Math.min(1, p.age * 2) * Math.pow(1 - t, 1.2);
       // orange fresh from the canister, paler as it thins
