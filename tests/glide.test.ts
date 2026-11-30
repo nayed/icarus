@@ -110,6 +110,7 @@ describe('engine-out grade', () => {
     expect(r.success).toBe(true);
     expect(r.subtitle).toBe('Down on the Vika coastal strip');
     expect(r.metrics[0].value).toBe('6.4 km in 3:10');
+    expect(gradeGlide({ ...good, seconds: 239.6 }).metrics[0].value).toBe('6.4 km in 4:00');
   });
   it('costs a hard touchdown, a bounce, or not coming to rest', () => {
     const base = gradeGlide(good).score;

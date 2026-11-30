@@ -295,8 +295,10 @@ export function gradeGlide(g: GlideInput): ModeResult {
   const restS = g.stopped ? 100 : 0;
   const score = down ? Math.max(0, Math.round(sinkS * 0.55 + bankS * 0.2 + restS * 0.25 - g.bounces * 12)) : 0;
   const grade: Grade = down ? gradeFromScore(score) : 'F';
-  const m = Math.floor(g.seconds / 60);
-  const s = Math.round(g.seconds - m * 60);
+  // (rounded before the split: 239.6 s is 4:00, not 3:60)
+  const whole = Math.round(g.seconds);
+  const m = Math.floor(whole / 60);
+  const s = whole % 60;
   return {
     mode: 'glide',
     title: 'Engine out',
