@@ -30,7 +30,8 @@ export class EngineOut extends GameMode {
   private still = 0;
   private distance = 0;
   private readonly last = { x: 0, z: 0 };
-  /** when it ended (s), or -1 */
+  /** when it touched down and when it ended (s), or -1 */
+  private tdAt = -1;
   private endAt = -1;
 
   begin(): void {
@@ -53,6 +54,7 @@ export class EngineOut extends GameMode {
     }
     if (this.td) return;
     this.td = t;
+    this.tdAt = this.app.simTime;
     this.strip = t.onRunway ? STRIPS.findIndex((_, i) => {
       const l = runwayLocal(i, t.x, t.z);
       return Math.abs(l.along) <= STRIPS[i].halfLength + 5 && Math.abs(l.across) <= STRIPS[i].halfWidth + 5;
@@ -80,7 +82,8 @@ export class EngineOut extends GameMode {
         this.say(`ENGINE FAILURE · best glide ${Math.round(BEST_GLIDE * 1.944)} kt. A strip, gear down, or calm water, gear up.`, 'warn', 8);
       }
     }
-    if (this.failedAt >= 0) this.distance += Math.hypot(ac.pos.x - this.last.x, ac.pos.z - this.last.z);
+    // (the glide: from the engine stopping to the touchdown, not the run out after it)
+    if (this.failedAt >= 0 && !this.td) this.distance += Math.hypot(ac.pos.x - this.last.x, ac.pos.z - this.last.z);
     this.last.x = ac.pos.x;
     this.last.z = ac.pos.z;
     // over once at rest for a moment after touching down
@@ -114,13 +117,18 @@ export class EngineOut extends GameMode {
       fault,
       crashed: ac.crashed,
       crashReason: ac.crashReason,
-      seconds: this.failedAt >= 0 ? app.simTime - this.failedAt : 0,
+      seconds: this.failedAt >= 0 ? this.glideEnd() - this.failedAt : 0,
       distance: this.distance,
     });
   }
 
   override frame(): void {
     this.gearAdvice();
+  }
+
+  /** When the glide ended (s): the touchdown, else the end, else now. */
+  private glideEnd(): number {
+    return this.tdAt >= 0 ? this.tdAt : this.endAt >= 0 ? this.endAt : this.app.simTime;
   }
 
   /** How far a glide still reaches in still air (m): the height above the sea at a cautious glide ratio. */
@@ -133,7 +141,7 @@ export class EngineOut extends GameMode {
     const down = !!this.td;
     return {
       title: 'Engine out',
-      timer: formatTime(failed ? (this.endAt >= 0 ? this.endAt : this.app.simTime) - this.failedAt : 0),
+      timer: formatTime(failed ? this.glideEnd() - this.failedAt : 0),
       timerSub: !failed ? 'Cruise' : down ? 'Down: come to a stop' : `Best glide ${Math.round(BEST_GLIDE * 1.944)} kt`,
       map: failed && !down ? { reach: this.reach() } : {},
       ...this.currentPrompt(),

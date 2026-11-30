@@ -278,7 +278,7 @@ export interface GlideInput {
   fault: string;
   crashed: boolean;
   crashReason: string;
-  /** from the engine stopping to coming to rest (s), and the way flown over the ground meanwhile (m) */
+  /** from the engine stopping to the touchdown, or to the end without one (s), and the way flown over the ground meanwhile (m) */
   seconds: number;
   distance: number;
 }
