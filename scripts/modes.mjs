@@ -435,10 +435,18 @@ check(uk.s?.name === 'Ukjent' && uk.hud?.title === 'Search · Ukjent' && uk.hud.
 
 // engine out: the engine coughs and stops a few seconds in, the throttle does nothing after, and the
 // autopilot glides down to the landing the start was placed for
-for (const seed of [7, 3]) {
-  console.log(`\n== engine out (start ${seed}): the engine stops, a glide down, autopilot`);
+// (the third onto Vika the other way, in from the northeast: a wind from the southwest)
+for (const { seed, wind, way } of [{ seed: 7 }, { seed: 3 }, { seed: 7, wind: [220, 10], way: 225 }]) {
+  console.log(`\n== engine out (start ${seed}${wind ? `, wind ${wind.join('/')}` : ''}): the engine stops, a glide down, autopilot`);
   await open('glide', `&seed=${seed}`);
+  if (wind) {
+    await page.evaluate(([from, speed, seed]) => {
+      window.__icarus.flight.settings({ windFrom: from, windSpeed: speed });
+      window.__icarus.session.start('glide', 'runway', undefined, undefined, seed);
+    }, [...wind, seed]);
+  }
   const gs = await page.evaluate(() => window.__icarus.session.glideStart());
+  if (way) check(gs?.target.kind === 'strip' && gs.target.strip === 0 && gs.target.heading === way, `placed for Vika landed ${gs?.target.heading}`);
   hud = await page.evaluate(() => window.__icarus.session.hud());
   check(hud?.title === 'Engine out' && hud.timerSub === 'Cruise' && gs, `cruising toward a ${gs?.target.kind} ${(Math.hypot(gs.target.key.x - gs.x, gs.target.key.z - gs.z) / 1000).toFixed(1)} km off, ${gs?.y} m up`);
   await page.evaluate(() => window.__icarus.flight.input({ throttle: 1 }));
