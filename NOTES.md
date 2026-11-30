@@ -18,8 +18,8 @@ not part of this repository.
   forces software rendering):
   - `npm run parity`: GPU ↔ CPU terrain (GLSL vs TS, and the real clipmap meshes rasterised vs `drawnHeight()`)
   - `node scripts/flight.mjs`: keyboard flight tests for each flight model
-  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts, the searches,
-    engine-out glides
+  - `node scripts/modes.mjs [--only=rings,landing,free,search,glide]`: ring run, landings, crash, free
+    flight's random starts, the searches, engine-out glides (all of it takes about 30 min)
   - `node scripts/uishots.mjs`: menu → flight → pause → results flow, desktop and phone
   - `node scripts/fallbacks.mjs`: no WebGL2, no float render targets, logarithmic depth
   - `node scripts/maps.mjs`: the map image against the terrain, the HUD map heading-up (its pixels

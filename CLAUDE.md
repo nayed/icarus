@@ -17,8 +17,9 @@ live in NOTES.md; keep them current when behaviour changes.
 - Browser checks, headless Chromium; each fails on any console error, shader error or failed request:
   - `npm run parity`: terrain identical on CPU and GPU
   - `node scripts/flight.mjs [--models=simulation]`: keyboard flight tests per flight model
-  - `node scripts/modes.mjs`: ring run, landings, crash, free flight's random starts, the searches,
-    engine-out glides
+  - `node scripts/modes.mjs [--only=rings,landing,free,search,glide]`: ring run, landings, crash, free
+    flight's random starts, the searches, engine-out glides (all of it takes about 30 min: run the
+    modes a change touches)
   - `node scripts/uishots.mjs`: menu → flight → pause → results flow, desktop and phone
   - `node scripts/fallbacks.mjs`: `?force=nowebgl2|nofloat|logdepth`
   - `node scripts/maps.mjs`: the map image, the HUD's moving map and the pause screen's chart
