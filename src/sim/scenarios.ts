@@ -1129,16 +1129,21 @@ export class GlidePilot {
       inp.flapNotch = 0;
       this.ap.update(ac, { heading: (s.heading + this.weave * 50 + 360) % 360, vs: this.hold(t.ias, this.best, ac), speed: this.best, throttle: 0, maxBank: 30 }, t.ias, dt, inp);
       const along = (gx - ac.pos.x) * this.key.nx + (gz - ac.pos.z) * this.key.nz;
-      if (along < 100 || dist < 250) this.phase = 'final';
+      // (or onto a strip, already on the final's line, behind where it begins, with the height to begin it further out:
+      // here, then; the point further out stays 600 m ahead of an aircraft coming down the line, and
+      // would slide in to where the final begins with all that height still to lose)
+      const lateral = Math.abs((ac.pos.x - this.key.x) * this.key.nz - (ac.pos.z - this.key.z) * this.key.nx);
+      const lined = this.t.kind === 'strip' && this.extra > 0 && lateral < 150 && along > -this.extra && Math.abs(heading(this.t.heading)) < 30;
+      if (along < 100 || dist < 250 || lined) this.phase = 'final';
       return;
     }
     // the final: flaps and a slower glide while above the path, clean at best glide while on or below it
     const s = ringSteer(ac, this.key, this.aim, 0, w);
     const toAim = (this.aim.x - ac.pos.x) * this.aim.nx + (this.aim.z - ac.pos.z) * this.aim.nz;
     const path = this.t.y + 2.4 + Math.max(toAim, 0) * Math.tan((6 * Math.PI) / 180);
-    // (fast enough to flare without power: the speed is all there is to round out with;
-    // full flaps when high, and for the last 60 m unless low; low, clean at best glide: flaps would steepen it)
-    // (high or low in energy, the speed counted as height: slow with full flaps, a little above the
+    // (full flaps when high, and for the last 60 m unless low; otherwise clean at best glide: flaps would
+    // steepen it; and onto a strip in the last 60 m no levelling off to bleed speed, see below)
+    // (high or low in energy against 38 m/s, the speed counted as height: slow with full flaps, a little above the
     // path is below it once the flaps are up and the speed is back; in the last 60 m, flown slower
     // with the flaps out, by height alone)
     const energy = ac.pos.y - path + (t.ias * t.ias - 38 * 38) / (2 * 9.81);
@@ -1153,7 +1158,10 @@ export class GlidePilot {
     inp.flapNotch = water ? 1 : flaps ? 2 : 0;
     // (well above the path and not yet near the ground: faster with full flaps, more drag, steeper)
     const steep = energy > 30 && t.agl > 150;
-    this.ap.update(ac, { heading: s.heading, vs: this.hold(t.ias, steep ? 42 : water ? 36 : flaps ? 34 : low ? this.best : 38, ac), speed: 0, throttle: 0, maxBank: 20 }, t.ias, dt, inp);
+    // (in the last 60 m onto a strip, never levelled off to bleed speed: it balloons, then sinks onto the
+    // flare slow; the speed to spare goes into the flare)
+    const vs = this.hold(t.ias, steep ? 42 : water ? 36 : flaps ? 34 : this.best, ac);
+    this.ap.update(ac, { heading: s.heading, vs: short && this.t.kind === 'strip' ? Math.min(vs, -2.5) : vs, speed: 0, throttle: 0, maxBank: 20 }, t.ias, dt, inp);
     // (the hold-off from higher over the water, for a slower touchdown; on a strip later, so as not to float past it)
     if (t.agl < (this.t.kind === 'water' ? 25 : 15)) this.phase = 'flare';
   }

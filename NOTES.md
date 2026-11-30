@@ -375,17 +375,18 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     touchdown 562 fpm (a skip on Sjarken's swell)
   - engine out, from two seeded starts in the default wind and one in a wind from 220° at 10 m/s: the
     engine stops 5 s in at full throttle (under 40 rpm), the maps show the glide range with Vika in
-    reach, and the autopilot glides down onto Vika's strip (A, 86, 9.1 km in 4:18), onto the water (A,
-    83, 8.1 km in 3:38) and onto Vika the other way, in from the northeast (B, 77, 7.8 km in 4:44);
-    Retry keeps the start. In a sweep of 16 starts in each of five winds (2–15 m/s) with each model
-    (`scripts/scratch`), the autopilot came down safely 231 times in 240, every strip landing touching
-    down on the strip itself: of the rest, 6 were its touchdown on the water (too hard, or the nose dug
-    in after a skip) and 3 were one start onto Botn's short strip into a 7 m/s headwind, landing long
-    with each model: it arrives high, and the valley leaves no side clear to S-turn into. Elsewhere,
-    high on the way in with no room to begin the final further out and too much wind (or ground) to
-    circle, it S-turns onto a strip, 50° either side, until what it has to spare (from the glide over
-    the ground it has actually flown) is gone: into 7 m/s Vatne's landings came down 300–400 m in
-    instead of 400–650.
+    reach, and the autopilot glides down onto Vika's strip (B, 76, 8.6 km in 4:00), onto the water (C,
+    58, 8.1 km in 3:42, after 2 skips) and onto Vika the other way, in from the northeast (B, 77, 7.8 km
+    in 4:44); Retry keeps the start. In a sweep of 16 starts in each of six winds (2–15 m/s, 310/7 for
+    Vatne the other way) with each model (`scripts/scratch`), the autopilot came down safely 285 times
+    in 288, every strip landing among them: the 3 others were its touchdown on the water (too hard). High on the way in, it begins the final further out along its line (as far
+    as that is clear), or begins it where it joins the line if already on it (else the point further
+    out slides in ahead of it to where the final begins: Botn's landings came down 400–550 m along its
+    560 m strip); past that it circles, or where the wind or the ground around rule that out, S-turns
+    onto a strip, 50° either side, until what it has to spare (from the glide over the ground it has
+    actually flown) is gone. On the final it flies clean at best glide while not high (the 38 m/s it
+    held there dived it under the path when the flaps came up), and onto a strip never levels off in
+    the last 60 m (that ballooned it, and it reached the flare slow).
     Its technique, not the starts: water without power is the harder choice for a pilot too
 - UI flow (menu → Enter → pause → slider → resume → results → menu, and I for the controls in the menu
   and in flight) at 1920×1080 and 390×844, with the circuits and searches panes (tiles, best runs,

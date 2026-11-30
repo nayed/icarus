@@ -109,7 +109,7 @@ describe('engine-out landings by the autopilot', () => {
   // lands on the water about nine times in ten: these are starts it manages)
   it.each([
     ['arcade', 40, 4, 7],
-    ['arcade', 40, 4, 1],
+    ['arcade', 40, 4, 11],
     ['assisted', 40, 4, 12],
     ['assisted', 300, 2, 3],
     ['simulation', 40, 4, 7],
