@@ -267,7 +267,8 @@ export function gradeSearch(s: SearchInput): ModeResult {
 export interface GlideInput {
   /** where it came down: the strip's name, or 'the water' */
   where: string;
-  /** the first touchdown: sink rate (m/s, positive down), bank (deg), bounces after it */
+  /** whether it touched down at all, and the first touchdown: sink rate (m/s, positive down), bank (deg), bounces after it */
+  touchedDown: boolean;
   sinkRate: number;
   bank: number;
   bounces: number;
@@ -309,9 +310,9 @@ export function gradeGlide(g: GlideInput): ModeResult {
     success: down,
     metrics: [
       { label: 'Glided', value: `${(g.distance / 1000).toFixed(1)} km in ${m}:${String(s).padStart(2, '0')}`, score: down ? 1 : 0 },
-      { label: 'Sink rate', value: g.crashed ? '—' : `${Math.round(fpm)} fpm`, score: down ? sinkS / 100 : 0 },
-      { label: 'Wings level', value: g.crashed ? '—' : `${Math.abs(g.bank).toFixed(1)}°`, score: down ? bankS / 100 : 0 },
-      { label: 'Came to rest', value: g.stopped ? (g.where === 'the water' ? 'afloat' : 'on the strip') : 'no', score: restS / 100 },
+      { label: 'Sink rate', value: g.crashed || !g.touchedDown ? '—' : `${Math.round(fpm)} fpm`, score: down ? sinkS / 100 : 0 },
+      { label: 'Wings level', value: g.crashed || !g.touchedDown ? '—' : `${Math.abs(g.bank).toFixed(1)}°`, score: down ? bankS / 100 : 0 },
+      { label: 'Came to rest', value: g.stopped ? (g.where === 'the water' ? 'afloat' : 'on the strip') : 'no', score: down ? restS / 100 : 0 },
     ],
   };
 }

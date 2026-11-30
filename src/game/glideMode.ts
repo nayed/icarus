@@ -106,6 +106,7 @@ export class EngineOut extends GameMode {
     if (!fault && td && !water && !stopped) fault = 'Ran off the strip';
     this.result = gradeGlide({
       where,
+      touchedDown: !!td,
       sinkRate: td?.sinkRate ?? 0,
       bank: td?.bank ?? 0,
       bounces: this.bounces,

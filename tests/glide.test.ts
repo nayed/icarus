@@ -103,7 +103,7 @@ describe('engine-out landings by the autopilot', () => {
 });
 
 describe('engine-out grade', () => {
-  const good: GlideInput = { where: 'the Vika coastal strip', sinkRate: 1.2, bank: 0.8, bounces: 0, stopped: true, fault: '', crashed: false, crashReason: '', seconds: 190, distance: 6400 };
+  const good: GlideInput = { where: 'the Vika coastal strip', touchedDown: true, sinkRate: 1.2, bank: 0.8, bounces: 0, stopped: true, fault: '', crashed: false, crashReason: '', seconds: 190, distance: 6400 };
   it('rewards getting down softly and coming to rest', () => {
     const r = gradeGlide(good);
     expect(['S', 'A']).toContain(r.grade);
@@ -122,5 +122,11 @@ describe('engine-out grade', () => {
     expect(gradeGlide({ ...good, crashed: true, crashReason: 'capsized' }).grade).toBe('F');
     const off = gradeGlide({ ...good, fault: 'Off-field landing: not a strip' });
     expect([off.grade, off.success, off.subtitle, off.headline]).toEqual(['F', false, 'Off-field landing: not a strip', 'DNF']);
+  });
+  it('shows no touchdown figures without a touchdown, and nothing for coming to rest after a fault', () => {
+    const never = gradeGlide({ ...good, touchedDown: false, sinkRate: 0, bank: 0, stopped: false, fault: 'Never landed' });
+    expect(never.metrics.slice(1, 3).map((m) => m.value)).toEqual(['—', '—']);
+    const gear = gradeGlide({ ...good, where: 'the water', fault: 'Gear down on the water' });
+    expect([gear.grade, gear.metrics[3].value, gear.metrics[3].score]).toEqual(['F', 'afloat', 0]);
   });
 });
