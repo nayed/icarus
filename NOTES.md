@@ -214,8 +214,10 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
     glides at 0.85 of the glide ratio, carried downwind for as long as that glide takes; the strips in
     reach, worked out the same way from the height above each, light up.
   - Graded on getting down: a crash, a touchdown off a strip on land, wheels up on a strip, gear down
-    on the water, or running off the strip or aground after the touchdown is an F. Otherwise the first touchdown (sink rate 55 %, wings level 20 %, bounces 12
-    points each) and coming to rest on the strip or afloat (25 %). It ends at rest, or after 15 minutes.
+    on the water, or running off the strip or aground after the touchdown is an F. Otherwise the first
+    touchdown (sink rate 55 %, wings level 20 %, bounces 12 points each) and coming to rest on the
+    strip or afloat (25 %); "Glided" is the way and the time from the engine stopping to the
+    touchdown. It ends at rest, or after 15 minutes.
 - Arcade: rate-command attitude, protected stall. Assisted: real aerodynamics with auto-trim, turn
   coordination, wing leveller and stall protection. Simulation: raw aerodynamics with no protections
   (propeller torque, P-factor and adverse yaw are left for the pilot).
@@ -307,7 +309,7 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     It shares that panel with the list of keys: Map and Controls tabs; P opens on the map, I on the keys.
 
 ## Verification (this machine: Intel Lunar Lake iGPU, Linux, headless Chromium through ANGLE/EGL)
-- `npm test`: 209 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
+- `npm test`: 216 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
   landings on all five strips and on the water, landings from each strip's final in the landing mode,
   take-offs in every listed direction from every strip, water takeoff, take-offs from random spots on
   the water and a minute's flight on from random spots in the air, both in random winds up to 15 m/s,
@@ -366,12 +368,13 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     search with each flight model (`scripts/scratch`), the autopilot picked up all 90, the hardest
     touchdown 562 fpm (a skip on Sjarken's swell)
   - engine out, from two seeded starts in the default wind: the engine stops 5 s in at full throttle
-    (23 rpm), and the autopilot glides down onto Vika's strip (A, 82, 9.2 km in 4:28) and onto the
-    water (C, 63, 8.6 km in 5:58, after 2 skips); Retry keeps the start. In a sweep of 16 starts in each
-    of four winds (2–10 m/s) with each model (`scripts/scratch`), the autopilot came down safely 178
-    times in 192: of the rest, 7 were its touchdown on the water (too hard, or the nose dug in after a
-    skip) and 7 landings long on Botn's and Vatne's short strips into a 7 m/s headwind. Its technique,
-    not the starts: water without power is the harder choice for a pilot too
+    (29 rpm), the maps show the glide range with Vika in reach, and the autopilot glides down onto
+    Vika's strip (A, 86, 9.1 km in 4:17) and onto the water (A, 83, 8.1 km in 3:38); Retry keeps the
+    start. In a sweep of 16 starts in each of five winds (2–15 m/s) with each model (`scripts/scratch`),
+    the autopilot came down safely 226 times in 240, every strip landing touching down on the strip
+    itself: of the rest, 8 were its touchdown on the water (too hard, or the nose dug in after a skip)
+    and 6 landings long on Botn's and Vatne's short strips into a 7 m/s headwind (arriving high). Its
+    technique, not the starts: water without power is the harder choice for a pilot too
 - UI flow (menu → Enter → pause → slider → resume → results → menu, and I for the controls in the menu
   and in flight) at 1920×1080 and 390×844, with the circuits and searches panes (tiles, best runs,
   Back on a phone) and a search started from the menu in its own time and wind, the next flight back in
