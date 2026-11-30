@@ -444,7 +444,7 @@ for (const seed of [7, 3]) {
   await page.evaluate(() => window.__icarus.flight.input({ throttle: 1 }));
   await page.evaluate(() => window.__icarus.flight.advance(7));
   const dead = await page.evaluate(() => ({ rpm: window.app.ac.rpm, on: window.app.ac.engineOn, hud: window.__icarus.session.hud() }));
-  check(!dead.on && dead.rpm < 300 && dead.hud.prompt?.startsWith('ENGINE FAILURE') && dead.hud.map?.reach > 3000, `stopped 7 s in at full throttle: ${Math.round(dead.rpm)} rpm, "${dead.hud.prompt}", glide range ${(dead.hud.map?.reach / 1000).toFixed(1)} km`);
+  check(!dead.on && dead.rpm < 300 && dead.hud.prompt?.startsWith('ENGINE FAILURE') && dead.hud.map?.reach?.r > 3000, `stopped 7 s in at full throttle: ${Math.round(dead.rpm)} rpm, "${dead.hud.prompt}", glide range ${(dead.hud.map?.reach?.r / 1000).toFixed(1)} km, strips in reach ${JSON.stringify(dead.hud.map?.reach?.strips)}`);
   await page.evaluate(() => { window.__icarus.flight.input(null); window.__icarus.session.autoGlide(); });
   shots = 0;
   r = await waitResult(300000, async () => {

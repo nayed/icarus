@@ -750,10 +750,10 @@ export class Hud {
     c.moveTo(cx, cy - 14);
     c.lineTo(cx, cy - r);
     c.stroke();
-    drawStrips(c, view, mm?.strip ?? -1);
+    drawStrips(c, view, mm?.reach?.strips ?? mm?.strip ?? -1);
     if (mm?.gates && mm.gateStates) drawGates(c, view, mm.gates, mm.gateStates);
     if (mm?.search) drawSearch(c, view, mm.search);
-    if (mm?.reach) drawReach(c, view, i.aircraftPos.x, i.aircraftPos.z, mm.reach);
+    if (mm?.reach) drawReach(c, view, mm.reach.x, mm.reach.z, mm.reach.r);
     c.restore();
     c.strokeStyle = 'rgba(255,255,255,0.16)';
     c.lineWidth = 1;

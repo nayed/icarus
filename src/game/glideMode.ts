@@ -3,6 +3,7 @@
 // water, gear up. Graded on getting down safely and the touchdown (gradeGlide); the maps show how far
 // a glide still reaches.
 import { GameMode, type ModeHud } from './gameMode.ts';
+import type { ModeMap } from '../ui/chart.ts';
 import { BEST_GLIDE, FAIL_AFTER, GLIDE_RATIO, type GlideStart } from './glide.ts';
 import { formatTime, gradeGlide } from './grading.ts';
 import { placeInAir } from '../sim/scenarios.ts';
@@ -135,9 +136,24 @@ export class EngineOut extends GameMode {
     return this.tdAt >= 0 ? this.tdAt : this.endAt >= 0 ? this.endAt : this.app.simTime;
   }
 
-  /** How far a glide still reaches in still air (m): the height above the sea at a cautious glide ratio. */
-  private reach(): number {
-    return Math.max(0, this.app.ac.pos.y - 30) * GLIDE_RATIO * 0.85;
+  /**
+   * Where a glide still reaches, at a cautious glide ratio: down to 30 m above a surface, as far as
+   * the height above it glides through the air, carried downwind for as long as that takes at best
+   * glide. A circle for the water at sea level, and the strips in reach from the height above each.
+   */
+  private reach(): NonNullable<ModeMap['reach']> {
+    const p = this.app.ac.pos;
+    const w = this.app.env.baseWind;
+    const at = (h: number) => {
+      const r = Math.max(0, p.y - h - 30) * GLIDE_RATIO * 0.85;
+      const t = r / BEST_GLIDE;
+      return { x: p.x + w.x * t, z: p.z + w.z * t, r };
+    };
+    const strips = STRIPS.flatMap((s, i) => {
+      const c = at(s.elevation);
+      return Math.hypot(s.center[0] - c.x, s.center[1] - c.z) <= c.r ? [i] : [];
+    });
+    return { ...at(0), strips };
   }
 
   hud(): ModeHud {

@@ -28,8 +28,11 @@ export interface ModeMap {
   strip?: number;
   /** the search area, and where they are once found */
   search?: { area: SearchArea; found?: { x: number; z: number } };
-  /** with the engine out: how far a glide still reaches from the aircraft (m) */
-  reach?: number;
+  /**
+   * with the engine out, where a glide still reaches: a circle (center and radius, m) for the water at
+   * sea level, and the strips in reach (indices into STRIPS)
+   */
+  reach?: { x: number; z: number; r: number; strips: readonly number[] };
 }
 
 /** Canvas position of the world point (x, z). */
@@ -89,7 +92,8 @@ export function drawTerrain(c: CanvasRenderingContext2D, map: WorldMap, v: Chart
 }
 
 /** The airstrips as runway bars; `highlight` (an index into STRIPS) is drawn in the accent. */
-export function drawStrips(c: CanvasRenderingContext2D, v: ChartView, highlight = -1): void {
+export function drawStrips(c: CanvasRenderingContext2D, v: ChartView, highlight: number | readonly number[] = -1): void {
+  const lit = typeof highlight === 'number' ? [highlight] : highlight;
   c.save();
   c.lineCap = 'butt';
   STRIPS.forEach((s, i) => {
@@ -105,7 +109,7 @@ export function drawStrips(c: CanvasRenderingContext2D, v: ChartView, highlight 
     c.strokeStyle = 'rgba(6,8,11,0.85)';
     c.lineWidth = w + 3;
     c.stroke();
-    c.strokeStyle = i === highlight ? ACC : 'rgba(236,232,224,0.92)';
+    c.strokeStyle = lit.includes(i) ? ACC : 'rgba(236,232,224,0.92)';
     c.lineWidth = w;
     c.stroke();
   });
@@ -207,7 +211,7 @@ export function drawSearch(c: CanvasRenderingContext2D, v: ChartView, s: NonNull
   c.restore();
 }
 
-/** How far a glide still reaches: a dashed ring around the aircraft at (x, z), `r` meters out. */
+/** How far a glide still reaches: a dashed ring of radius `r` (m) centered on (x, z). */
 export function drawReach(c: CanvasRenderingContext2D, v: ChartView, x: number, z: number, r: number, labels = false): void {
   const [sx, sy] = toScreen(v, x, z);
   const rr = r * v.scale;

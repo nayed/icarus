@@ -167,17 +167,17 @@ export class PauseMap {
     this.grid(c, v);
     this.track(c, v);
     const mm: ModeMap | undefined = this.app.session?.hud().map;
-    drawStrips(c, v, mm?.strip ?? -1);
+    drawStrips(c, v, mm?.reach?.strips ?? mm?.strip ?? -1);
     STRIPS.forEach((s, i) => {
       // the name beside the runway, off its right-hand side (north up: screen axes are world axes)
       const d = headingDir(s.heading);
       const [x, y] = toScreen(v, s.center[0], s.center[1]);
-      label(c, STRIP_LABELS[i], x - d[1] * 16, y + d[0] * 16, 12, i === mm?.strip ? ACC : INK, 'left');
+      label(c, STRIP_LABELS[i], x - d[1] * 16, y + d[0] * 16, 12, i === mm?.strip || mm?.reach?.strips.includes(i) ? ACC : INK, 'left');
     });
     if (mm?.gates && mm.gateStates) drawGates(c, v, mm.gates, mm.gateStates, true);
     if (mm?.search) drawSearch(c, v, mm.search, true);
     const p = this.app.ac.pos;
-    if (mm?.reach) drawReach(c, v, p.x, p.z, mm.reach, true);
+    if (mm?.reach) drawReach(c, v, mm.reach.x, mm.reach.z, mm.reach.r, true);
     const [ax, ay] = toScreen(v, p.x, p.z);
     // a soft ring makes the aircraft easy to find on a wide chart
     c.beginPath();

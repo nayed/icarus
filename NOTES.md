@@ -208,8 +208,9 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   plus 60 m, with the ground 60 m below the straight glide in and 150 m below the start, and under the
   clouds; at least 5 km from the last start. Others may be in reach too: the choice is the pilot's.
   Restart keeps the start.
-  - The maps show the glide range, a dashed ring around the aircraft: how far a glide still reaches in
-    still air, at 0.85 of the glide ratio, from its height above the sea.
+  - The maps show the glide range: a dashed ring for the water, as far as the height above the sea
+    glides at 0.85 of the glide ratio, carried downwind for as long as that glide takes; the strips in
+    reach, worked out the same way from the height above each, light up.
   - Graded on getting down: a crash, a touchdown off a strip on land, wheels up on a strip, gear down
     on the water, or running off the strip or aground after the touchdown is an F. Otherwise the first touchdown (sink rate 55 %, wings level 20 %, bounces 12
     points each) and coming to rest on the strip or afloat (25 %). It ends at rest, or after 15 minutes.
