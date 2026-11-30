@@ -374,15 +374,17 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   - engine out, from two seeded starts in the default wind and one in a wind from 220° at 10 m/s: the
     engine stops 5 s in at full throttle (under 40 rpm), the maps show the glide range with Vika in
     reach, and the autopilot glides down onto Vika's strip (A, 86, 9.1 km in 4:18), onto the water (A,
-    83, 8.1 km in 3:38) and onto Vika the other way, in from the northeast (A, 83, 7.8 km in 4:44);
+    83, 8.1 km in 3:38) and onto Vika the other way, in from the northeast (B, 77, 7.8 km in 4:44);
     Retry keeps the start. In a sweep of 16 starts in each of five winds (2–15 m/s) with each model
-    (`scripts/scratch`), the autopilot came down safely 228 times in 240, every strip landing touching
+    (`scripts/scratch`), the autopilot came down safely 231 times in 240, every strip landing touching
     down on the strip itself: of the rest, 6 were its touchdown on the water (too hard, or the nose dug
-    in after a skip) and 6 landings long on Botn's and Vatne's short strips into a 7 m/s headwind
-    (arriving high). Onto Vika the other way into 10 m/s it arrives high too, with no room to begin
-    its final further out and too much wind to circle: it touches down 420–890 m along the 900 m strip,
-    and the headwind stops it on it. Its technique, not the starts: a pilot would S-turn, and water
-    without power is the harder choice for a pilot too
+    in after a skip) and 3 were one start onto Botn's short strip into a 7 m/s headwind, landing long
+    with each model: it arrives high, and the valley leaves no side clear to S-turn into. Elsewhere,
+    high on the way in with no room to begin the final further out and too much wind (or ground) to
+    circle, it S-turns onto a strip, 50° either side, until what it has to spare (from the glide over
+    the ground it has actually flown) is gone: into 7 m/s Vatne's landings came down 300–400 m in
+    instead of 400–650.
+    Its technique, not the starts: water without power is the harder choice for a pilot too
 - UI flow (menu → Enter → pause → slider → resume → results → menu, and I for the controls in the menu
   and in flight) at 1920×1080 and 390×844, with the circuits and searches panes (tiles, best runs,
   Back on a phone) and a search started from the menu in its own time and wind, the next flight back in

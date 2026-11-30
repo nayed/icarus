@@ -957,14 +957,18 @@ export interface GlideLanding {
   room: number;
 }
 
+/** S-turns begin with this much height to spare (m), held for 2 s, and end below the second */
+const SWEAVE = [40, 10];
+
 /**
  * The autopilot with the engine out, knowing its target: at best glide (`best`, m/s: the speed held
  * with the elevator, no power) along the way to where the final begins, onto the final there, down it
  * with flaps out while above a 6° path to the aim point (slower, steeper) and in while below it, the
- * flare from 9 m (as ApproachController's), then the rollout: brakes on a strip, the bows held up on
+ * hold-off from 25 m over the water and 15 m over a strip, then the rollout: brakes on a strip, the bows held up on
  * the water. The gear goes down for a strip and up for the water at once. Used by the glide tests here
  * and by the in-browser hook. High for the final, it begins the final further out along its line (up
- * to `room`), and past that circles where it is (where the ground around is well below it).
+ * to `room`), and past that circles where it is (where the ground around is well below it), or onto a
+ * strip where it cannot (the wind, or the ground around), S-turns on the way in.
  */
 export class GlidePilot {
   phase: 'glide' | 'orbit' | 'final' | 'flare' | 'rollout' = 'glide';
@@ -978,6 +982,20 @@ export class GlidePilot {
   /** how much further out than the key point the final begins, to glide off height to spare (m) */
   private extra = 0;
   private extraAt = -1e9;
+  /**
+   * the height to spare that beginning the final further out cannot lose (m): above what the way to
+   * where it begins takes at the glide actually flown, and 180 m kept for the final to lose
+   */
+  private excess = 0;
+  /** the last 10 s of the glide, sampled twice a second: the way flown over the ground (m), and the height */
+  private readonly trail: { s: number; y: number }[] = [];
+  private flown = 0;
+  private readonly last = { x: NaN, z: NaN };
+  /** S-turns: the side of the way in it weaves to (-1 left, 1 right, 0 straight), until when (s) */
+  private weave = 0;
+  private weaveUntil = -1e9;
+  /** how many re-plans in a row (twice a second) have found that much height to spare */
+  private highFor = 0;
 
   constructor(t: GlideLanding, best: number) {
     this.t = t;
@@ -1043,6 +1061,26 @@ export class GlidePilot {
         const before = (this.key.x - ac.pos.x) * this.key.nx + (this.key.z - ac.pos.z) * this.key.nz;
         const cap = Math.min(this.t.room, Math.max(0, before - 600));
         this.extra = Math.min(want, cap);
+        // (the glide ratio over the ground actually flown these 10 s, turns and wind and all: how much
+        // height the way to where the final begins takes, and so how much is to spare beyond what a
+        // final begun further out loses)
+        if (!Number.isNaN(this.last.x)) this.flown += Math.hypot(ac.pos.x - this.last.x, ac.pos.z - this.last.z);
+        this.last.x = ac.pos.x;
+        this.last.z = ac.pos.z;
+        // (only once settled at best glide: slowing from the cruise trades speed for height, a glide it cannot keep up)
+        if (Math.abs(t.ias - this.best) > 3) this.trail.length = 0;
+        this.trail.push({ s: this.flown, y: ac.pos.y });
+        if (this.trail.length > 21) this.trail.shift();
+        const a = this.trail[0];
+        const drop = a.y - ac.pos.y;
+        if (this.trail.length === 21 && drop > 10) {
+          const ratio = (this.flown - a.s) / drop;
+          const gx = this.key.x - this.key.nx * this.extra;
+          const gz = this.key.z - this.key.nz * this.extra;
+          // (begun further out, the final begins higher too: on its slope, 240 m in 2 km)
+          this.excess = ac.pos.y - (this.key.y + this.extra * 0.12 + 180 + Math.hypot(gx - ac.pos.x, gz - ac.pos.z) / ratio);
+        }
+        this.highFor = this.excess > SWEAVE[0] ? this.highFor + 1 : 0;
         // (circling drifts with the wind: in more than a light one it carries the aircraft off the way it was checked along)
         let room = want > cap + (this.phase === 'orbit' ? 0 : 300) && Math.hypot(w.x, w.z) < 5;
         for (let k = 0; k < 12 && room; k++) {
@@ -1062,8 +1100,34 @@ export class GlidePilot {
       const gz = this.key.z - this.key.nz * this.extra;
       const dist = Math.hypot(gx - ac.pos.x, gz - ac.pos.z) || 1;
       const s = ringSteer(ac, ac.pos, { x: gx, y: this.key.y, z: gz, nx: (gx - ac.pos.x) / dist, nz: (gz - ac.pos.z) / dist, radius: 30 }, 0, w);
+      // still high with the final begun as far out as its line is clear, and no circling (wind, or the
+      // ground around), onto a strip (on the water a long landing has room): S-turns, 50° either side of
+      // the way in, each leg checked well clear of the ground ahead; straight again once the height is
+      // gone, or 2.5 km out (begun once it has been that high for 2 s: the first readings, out of the
+      // turn after the engine stops, mislead)
+      const weaving = this.t.kind === 'strip' && (this.weave ? this.excess > SWEAVE[1] : this.highFor >= 4) && dist > 2500;
+      if (!weaving) this.weave = 0;
+      else if (ac.time > this.weaveUntil) {
+        const clear = (side: number) => {
+          const h = ((s.heading + side * 50) * Math.PI) / 180;
+          for (const r of [300, 600, 900]) {
+            for (const b of [-150, 0, 150]) {
+              const x = ac.pos.x + Math.sin(h) * r + Math.cos(h) * b;
+              const z = ac.pos.z - Math.cos(h) * r + Math.sin(h) * b;
+              if (terrainHeight(x, z, 6) > ac.pos.y - 150) return false;
+            }
+          }
+          return true;
+        };
+        const first = this.weave === 0;
+        const next = first ? 1 : -this.weave;
+        const side = clear(next) ? next : first && clear(-next) ? -next : 0;
+        // (the first leg half as long: the weave stays either side of the way in)
+        this.weaveUntil = ac.time + (side === 0 ? 3 : first ? 12 : 24);
+        this.weave = side;
+      }
       inp.flapNotch = 0;
-      this.ap.update(ac, { heading: s.heading, vs: this.hold(t.ias, this.best, ac), speed: this.best, throttle: 0, maxBank: 30 }, t.ias, dt, inp);
+      this.ap.update(ac, { heading: (s.heading + this.weave * 50 + 360) % 360, vs: this.hold(t.ias, this.best, ac), speed: this.best, throttle: 0, maxBank: 30 }, t.ias, dt, inp);
       const along = (gx - ac.pos.x) * this.key.nx + (gz - ac.pos.z) * this.key.nz;
       if (along < 100 || dist < 250) this.phase = 'final';
       return;
