@@ -134,19 +134,37 @@ export function installDebugHooks(app: App): void {
       },
       /** Where an engine-out flight starts, and the landing it was placed for. */
       glideStart: () => (app.glideStart ? { ...app.glideStart } : null),
-      /** Fly the engine-out glide with the autopilot (input override), down to the landing it was placed for. */
+      /**
+       * Fly the engine-out glide with the autopilot (input override), down to the landing it was
+       * placed for: from the engine stopping (the cruise before it is left as it is flown), and for
+       * this session only.
+       */
       autoGlide() {
         const s = app.glideStart;
-        if (!s) return false;
+        const session = app.session;
+        if (!s || app.sessionKind !== 'glide' || !session) return false;
+        const mode = session as unknown as { failedAt: number };
         const pilot = new scenarios.GlidePilot(s.target, BEST_GLIDE);
-        const inp = { ...app.controls.input };
-        app.inputOverride = inp;
+        let inp: PilotInput | null = null;
         const prevTd = app.ac.onTouchdown;
         app.ac.onTouchdown = (t) => {
           prevTd?.(t);
           pilot.onTouchdown(t);
         };
-        app.onSimStep.push(() => pilot.update(app.ac, app.env, inp, SIM_DT));
+        const hook = () => {
+          // (a new session, a restart too, flies without it; a new array: this one is being walked)
+          if (app.session !== session) {
+            app.onSimStep = app.onSimStep.filter((f) => f !== hook);
+            return;
+          }
+          if (mode.failedAt < 0) return;
+          if (!inp) {
+            inp = { ...app.controls.input };
+            app.inputOverride = inp;
+          }
+          pilot.update(app.ac, app.env, inp, SIM_DT);
+        };
+        app.onSimStep.push(hook);
         return true;
       },
       /** How close a search counts them found (for scripts that fly over them). */
