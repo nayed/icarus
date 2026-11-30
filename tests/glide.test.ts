@@ -21,6 +21,8 @@ describe.each([
   [220, 10],
   [300, 2],
   [130, 7],
+  // (the menu's strongest)
+  [200, 15],
 ])('engine-out starts in a wind from %i° at %i m/s', (from, speed) => {
   const wind = baseWind(from, speed);
   const starts = Array.from({ length: 20 }, (_, i) => pickGlideStart(from, speed, wind, seededRandom(50 + i)));
@@ -86,8 +88,8 @@ describe('engine-out targets', () => {
 });
 
 describe('engine-out landings by the autopilot', () => {
-  // each model onto a strip and onto the water, in three winds (the autopilot lands on the water about
-  // nine times in ten: these are starts it manages)
+  // each model onto a strip and onto the water, in four winds up to the menu's strongest (the autopilot
+  // lands on the water about nine times in ten: these are starts it manages)
   it.each([
     ['arcade', 40, 4, 7],
     ['arcade', 40, 4, 1],
@@ -95,6 +97,7 @@ describe('engine-out landings by the autopilot', () => {
     ['assisted', 300, 2, 3],
     ['simulation', 40, 4, 7],
     ['simulation', 220, 10, 3],
+    ['assisted', 200, 15, 12],
   ] as [FlightModel, number, number, number][])('%s, wind from %i° at %i m/s, start %i', (model, from, speed, seed) => {
     const s = pickGlideStart(from, speed, baseWind(from, speed), seededRandom(seed));
     const r = glideRun(model, s, s.target, { from, speed }, BEST_GLIDE);

@@ -18,7 +18,8 @@ const PLAN = 0.75;
 /**
  * Water to put down on without power is calmer than a take-off needs (MAX_SEA, 0.65): from about 0.35,
  * out on the open coast, a glide landing skips off the swell. In a strong wind, where nothing is that
- * calm, the most sheltered water there is (the heads of the inner fjords) still counts.
+ * calm, the most sheltered water there is (the heads of the inner fjords) still counts: up to 0.42 at
+ * the menu's strongest, 15 m/s, where the autopilot still lands on it (tests/glide.test.ts).
  */
 function glideSea(windSpeed: number): number {
   return Math.max(0.3, seaState(windSpeed) * 0.26);

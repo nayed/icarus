@@ -322,11 +322,12 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   (60 spots each: in the circle, afloat in deep enough water or on dry ground by a shore, a clear
   landing beside them into the wind; spread over the circle; the start in the air heading for it, clear
   of the ground; a par of a few minutes; the autopilot from the start to the pickup with each model),
-  Ukjent's circles and starts in two winds, and the search grade; engine-out starts in four winds (20
-  each: reachable at a cautious glide, the ground well below the way there, strips without a tailwind
-  or a strong crosswind, water calm and with a clear landing, different each time), a landing by the
-  autopilot with each model on a strip and on the water, and the engine-out grade; and best runs
-  (kept, ranked, per circuit and per search, unreadable storage).
+  Ukjent's circles and starts in two winds, and the search grade; engine-out starts in five winds up
+  to 15 m/s (20 each: reachable at a cautious glide, the ground well below the way there, strips
+  without a tailwind or a strong crosswind, water calm and with a clear landing, different each time;
+  a strip about half the time where the wind allows one, never Hestskar), a landing by the autopilot
+  with each model on a strip (touching down on it) and on the water, and the engine-out grade; and
+  best runs (kept, ranked, per circuit and per search, unreadable storage).
 - Keyboard flight tests (real key events, from the coastal strip), all three models:
   - runway rest ≤ 0.16 mm drift in 10 s
   - keyboard takeoff (liftoff after 240–280 m at ~70 kt)
