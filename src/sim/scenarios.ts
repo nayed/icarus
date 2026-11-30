@@ -1038,6 +1038,8 @@ export class GlidePilot {
       // hold off just above the surface, sinking slower the lower it gets, while the speed bleeds away
       const s = ringSteer(ac, this.key, this.aim, 0, w);
       const vs = -(0.1 + Math.max(t.agl, 0) * 0.12);
+      // (onto the water one notch, as on its short final: with full flaps it runs out of angle of attack)
+      if (this.t.kind === 'water') inp.flapNotch = 1;
       this.ap.update(ac, { heading: s.heading, vs, speed: 0, throttle: 0, maxBank: 8 }, t.ias, dt, inp);
       // (the elevator straight from the sink rate: the autopilot's pitch loop is too slow to round out)
       inp.pitch = clamp((vs - t.vs) * 0.25 - ac.omega.x * 0.6, -1, 1);
@@ -1150,10 +1152,10 @@ export class GlidePilot {
     const e = t.agl < 60 ? ac.pos.y - path : energy;
     const high = e > 8;
     const low = e < -5;
-    // (onto the water a notch less, and faster: the floats want a flatter, slower touchdown, and with
-    // full flaps the round-out runs out of angle of attack)
+    // (onto the water a notch less for the last 60 m, high or not, and faster: the floats want a flatter,
+    // slower touchdown, and with full flaps the round-out runs out of angle of attack)
     const short = t.agl < 60 && !low;
-    const water = this.t.kind === 'water' && short && !high;
+    const water = this.t.kind === 'water' && t.agl < 60;
     const flaps = high || short;
     inp.flapNotch = water ? 1 : flaps ? 2 : 0;
     // (well above the path and not yet near the ground: faster with full flaps, more drag, steeper)

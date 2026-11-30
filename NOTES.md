@@ -375,11 +375,15 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     touchdown 562 fpm (a skip on Sjarken's swell)
   - engine out, from two seeded starts in the default wind and one in a wind from 220° at 10 m/s: the
     engine stops 5 s in at full throttle (under 40 rpm), the maps show the glide range with Vika in
-    reach, and the autopilot glides down onto Vika's strip (B, 76, 8.6 km in 4:00), onto the water (C,
-    58, 8.1 km in 3:42, after 2 skips) and onto Vika the other way, in from the northeast (B, 77, 7.8 km
+    reach, and the autopilot glides down onto Vika's strip (B, 76, 8.6 km in 4:00), onto the water (D,
+    46, 8.1 km in 3:40, after 3 skips) and onto Vika the other way, in from the northeast (B, 77, 7.8 km
     in 4:44); Retry keeps the start. In a sweep of 16 starts in each of six winds (2–15 m/s, 310/7 for
-    Vatne the other way) with each model (`scripts/scratch`), the autopilot came down safely 285 times
-    in 288, every strip landing among them: the 3 others were its touchdown on the water (too hard). High on the way in, it begins the final further out along its line (as far
+    Vatne the other way) with each model (`scripts/scratch`), the autopilot came down safely 286 times
+    in 288, every strip landing among them: the 2 others were on the water, one too hard, one the nose
+    dug in after a skip. Onto the water it puts down one notch of flaps for the last 60 m and the
+    hold-off, high or not (with full flaps the round-out ran out of angle of attack): median touchdowns
+    470–500 fpm in each model (Arcade's were 790); it still skips off the swell two or three times in a
+    gusty wind. High on the way in, it begins the final further out along its line (as far
     as that is clear), or begins it where it joins the line if already on it (else the point further
     out slides in ahead of it to where the final begins: Botn's landings came down 400–550 m along its
     560 m strip); past that it circles, or where the wind or the ground around rule that out, S-turns
