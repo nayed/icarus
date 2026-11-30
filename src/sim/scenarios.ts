@@ -1026,10 +1026,15 @@ export class GlidePilot {
     if (this.phase === 'rollout') {
       const ts = ac.time - (this.touchdown?.time ?? ac.time);
       inp.brake = strip && ts > 2 ? 1 : 0;
-      // (on the water: flaps up, no lift left to skip off the waves on, the bows held up)
-      if (!strip) inp.flapNotch = 2;
+      // (on the water: flaps up, no lift left to skip off the waves on, the bows held up; skipped back
+      // into the air, the hold-off again, one notch out, to settle back rather than drop onto the swell)
+      const skip = !strip && ac.keelInWater === 0 && t.agl > 0.3;
+      if (!strip) inp.flapNotch = skip ? 1 : 0;
       inp.roll = clamp(-t.bank * 0.05, -1, 1);
-      inp.pitch = clamp(((strip ? (ts < 3 ? 4 - ts * 1.5 : -1) : 6) - t.pitch) * 0.1 - ac.omega.x * (strip ? 0.8 : 1.4), -1, 1);
+      const vs = -(0.1 + Math.max(t.agl, 0) * 0.12);
+      inp.pitch = skip
+        ? clamp((vs - t.vs) * 0.25 - ac.omega.x * 0.6, -1, 1)
+        : clamp(((strip ? (ts < 3 ? 4 - ts * 1.5 : -1) : 6) - t.pitch) * 0.1 - ac.omega.x * (strip ? 0.8 : 2.5), -1, 1);
       inp.yaw = clamp(heading(this.t.heading) * 0.04 + ac.omega.y * 1.5, -1, 1);
       return;
     }
