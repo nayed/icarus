@@ -207,7 +207,7 @@ export function drawSearch(c: CanvasRenderingContext2D, v: ChartView, s: NonNull
   c.restore();
 }
 
-/** How far a glide still reaches: a dashed ring around the aircraft at (x, z), `r` metres out. */
+/** How far a glide still reaches: a dashed ring around the aircraft at (x, z), `r` meters out. */
 export function drawReach(c: CanvasRenderingContext2D, v: ChartView, x: number, z: number, r: number, labels = false): void {
   const [sx, sy] = toScreen(v, x, z);
   const rr = r * v.scale;
