@@ -1073,8 +1073,13 @@ export class GlidePilot {
     const path = this.t.y + 2.4 + Math.max(toAim, 0) * Math.tan((6 * Math.PI) / 180);
     // (fast enough to flare without power: the speed is all there is to round out with;
     // full flaps when high, and for the last 60 m unless low; low, clean at best glide: flaps would steepen it)
-    const high = ac.pos.y > path + 8;
-    const low = ac.pos.y < path - 5;
+    // (high or low in energy, the speed counted as height: slow with full flaps, a little above the
+    // path is below it once the flaps are up and the speed is back; in the last 60 m, flown slower
+    // with the flaps out, by height alone)
+    const energy = ac.pos.y - path + (t.ias * t.ias - 38 * 38) / (2 * 9.81);
+    const e = t.agl < 60 ? ac.pos.y - path : energy;
+    const high = e > 8;
+    const low = e < -5;
     // (onto the water a notch less, and faster: the floats want a flatter, slower touchdown, and with
     // full flaps the round-out runs out of angle of attack)
     const short = t.agl < 60 && !low;
@@ -1082,7 +1087,7 @@ export class GlidePilot {
     const flaps = high || short;
     inp.flapNotch = water ? 1 : flaps ? 2 : 0;
     // (well above the path and not yet near the ground: faster with full flaps, more drag, steeper)
-    const steep = ac.pos.y > path + 30 && t.agl > 150;
+    const steep = energy > 30 && t.agl > 150;
     this.ap.update(ac, { heading: s.heading, vs: this.hold(t.ias, steep ? 42 : water ? 36 : flaps ? 34 : low ? this.best : 38, ac), speed: 0, throttle: 0, maxBank: 20 }, t.ias, dt, inp);
     // (the hold-off from higher over the water, for a slower touchdown; on a strip later, so as not to float past it)
     if (t.agl < (this.t.kind === 'water' ? 25 : 15)) this.phase = 'flare';

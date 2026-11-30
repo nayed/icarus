@@ -103,6 +103,8 @@ describe('engine-out landings by the autopilot', () => {
     expect(r.stopped, at).toBe(true);
     expect(r.touchdown, at).not.toBeNull();
     if (s.target.kind === 'strip') {
+      // (touched down on it, not short of it and rolled on: the mode grades where the wheels met the ground)
+      expect(r.touchdown!.onRunway, at).toBe(true);
       expect(r.onRunway, at).toBe(true);
       expect(r.touchdown!.gearDown, at).toBe(true);
     } else {
