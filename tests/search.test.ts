@@ -105,6 +105,15 @@ describe('Ukjent, the random search', () => {
     // the same seed, the same spot
     expect(planSearch('boat', { from: 0, speed: 0 }, seededRandom(7)).spot).toEqual(planSearch('boat', { from: 0, speed: 0 }, seededRandom(7)).spot);
   });
+  it.each(SEARCHES.filter((d) => !d.random).map((d) => d.id))('draws %s somewhere else than last time, a quarter of the circle away', (id) => {
+    const rand = seededRandom(31);
+    let last = planSearch(id, { from: 0, speed: 0 }, rand);
+    for (let i = 0; i < 20; i++) {
+      const next = planSearch(id, { from: 0, speed: 0 }, rand, last.spot);
+      expect(Math.hypot(next.spot.x - last.spot.x, next.spot.z - last.spot.z), `${id} run ${i}`).toBeGreaterThanOrEqual(next.area.r * 0.25);
+      last = next;
+    }
+  });
 });
 
 describe('search grade', () => {

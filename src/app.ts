@@ -297,7 +297,11 @@ export class App {
     if (opts.course) this.course = opts.course;
     if (opts.search) this.search = opts.search;
     const rand = opts.seed !== undefined && Number.isFinite(opts.seed) ? seededRandom(opts.seed) : Math.random;
-    if (kind === 'search') this.searchPlan = planSearch(this.search, { from: this.settings.windFrom, speed: this.settings.windSpeed }, rand);
+    if (kind === 'search') {
+      // (somewhere else than last time in the same search, unless `seed` pins it)
+      const last = opts.seed === undefined && this.searchPlan?.def.id === this.search ? this.searchPlan.spot : undefined;
+      this.searchPlan = planSearch(this.search, { from: this.settings.windFrom, speed: this.settings.windSpeed }, rand, last);
+    }
     if (kind === 'glide' && (!opts.again || !this.glideStart || opts.seed !== undefined)) {
       this.glideStart = pickGlideStart(this.settings.windFrom, this.settings.windSpeed, this.env.baseWind, rand, opts.seed !== undefined ? undefined : this.glideStart ?? undefined);
     }

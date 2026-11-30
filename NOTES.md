@@ -174,7 +174,7 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
 
   A search is flown in its own time of day and wind, so its best times compare (the next flight from
   the menu is back in the menu's). Only where they are in the circle is drawn anew, every run, a retry
-  too (`src/game/search.ts`): a boat or a kayak on water at least 4 or 3 m deep, a tent on fairly flat,
+  too, at least a quarter of the circle's radius from where they were last (`src/game/search.ts`): a boat or a kayak on water at least 4 or 3 m deep, a tent on fairly flat,
   low ground just up from a shore, its pickup 35 m off the shore below it. Every spot has a landing on
   the water beside it within 70° of the wind, its line 100–170 m from the pickup: water 2 m deep from
   950 m before abeam the pickup to 500 m past it, ±60 m; the land 30 m under a 3.5° glide path to a
@@ -326,7 +326,8 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   climbs under 8 %, clearance of rings and legs, below the clouds, splash lanes on deep water, a clear
   run-in, the autopilot flying it clean with each model, landing on a mail run's strip); every search
   (60 spots each: in the circle, afloat in deep enough water or on dry ground by a shore, a clear
-  landing beside them into the wind; spread over the circle; the start in the air heading for it, clear
+  landing beside them into the wind; spread over the circle; 20 redraws in a row each a quarter of the
+  circle from the last; the start in the air heading for it, clear
   of the ground; a par of a few minutes; the autopilot from the start to the pickup with each model),
   Ukjent's circles and starts in two winds, and the search grade; engine-out starts in five winds up
   to 15 m/s (20 each: reachable at a cautious glide, the ground well below the way there, strips
@@ -368,7 +369,7 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     swell), Kajakken (S, 2:39.7) and Teltet (A, 6:14.5). In each, in its own time and wind, they heard
     it and signaled (orange smoke at Sjarken, a flare at dusk and at night), it found them, landed
     beside them and taxied alongside, and the first pickup was kept as the search's best; Retry drew a
-    new spot. Ukjent drew its circle and start in the menu's time and wind. In a sweep of 10 spots per
+    new spot, at least a quarter of the circle away. Ukjent drew its circle and start in the menu's time and wind. In a sweep of 10 spots per
     search with each flight model (`scripts/scratch`), the autopilot picked up all 90, the hardest
     touchdown 562 fpm (a skip on Sjarken's swell)
   - engine out, from two seeded starts in the default wind and one in a wind from 220° at 10 m/s: the

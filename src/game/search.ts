@@ -252,21 +252,26 @@ function shoreCamp(x: number, z: number): { tent: Vec2; pickup: Vec2; facing: nu
   return { tent, pickup, facing };
 }
 
+/** A new run of a search puts them at least this much of the circle's radius from where they were last. */
+const AVOID = 0.25;
+
 /**
  * Where in `area` the lost are this time: random spots in the circle (in its inner 90 %) until one
- * passes the checks, in a wind from `wind.from` at `wind.speed`. Null when none does (a circle on
- * land, or a sea too rough in this wind).
+ * passes the checks, in a wind from `wind.from` at `wind.speed`, and at least AVOID of the circle's
+ * radius from `avoid` (the last spot in it). Null when none does (a circle on land, or a sea too
+ * rough in this wind).
  */
-export function pickSpot(area: SearchArea, lost: Lost, wind: { from: number; speed: number }, rand: () => number = Math.random, tries = 400): SearchSpot | null {
+export function pickSpot(area: SearchArea, lost: Lost, wind: { from: number; speed: number }, rand: () => number = Math.random, tries = 400, avoid?: { x: number; z: number }): SearchSpot | null {
+  const away = (x: number, z: number) => !avoid || Math.hypot(x - avoid.x, z - avoid.z) >= area.r * AVOID;
   for (let i = 0; i < tries; i++) {
     const r = area.r * 0.9 * Math.sqrt(rand());
     const a = rand() * Math.PI * 2;
     const x = area.x + Math.cos(a) * r;
     const z = area.z + Math.sin(a) * r;
-    if (!calmEnough(x, wind.speed)) continue;
+    if (!calmEnough(x, wind.speed) || !away(x, z)) continue;
     if (lost === 'tent') {
       const camp = shoreCamp(x, z);
-      if (!camp || Math.hypot(camp.tent[0] - area.x, camp.tent[1] - area.z) > area.r * 0.95) continue;
+      if (!camp || Math.hypot(camp.tent[0] - area.x, camp.tent[1] - area.z) > area.r * 0.95 || !away(camp.tent[0], camp.tent[1])) continue;
       const landing = landingBeside(camp.pickup[0], camp.pickup[1], wind.from);
       if (landing) return { lost, x: camp.tent[0], z: camp.tent[1], facing: camp.facing, pickup: { x: camp.pickup[0], z: camp.pickup[1] }, landing };
       continue;
@@ -353,11 +358,14 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-/** A run of search `id`: its circle and start (Ukjent: drawn now), and the spot drawn in it. */
-export function planSearch(id: SearchId, menuWind: { from: number; speed: number }, rand: () => number = Math.random): SearchPlan {
+/**
+ * A run of search `id`: its circle and start (Ukjent: drawn now), and the spot drawn in it, away from
+ * `avoid` (the last spot in it) where the circle allows.
+ */
+export function planSearch(id: SearchId, menuWind: { from: number; speed: number }, rand: () => number = Math.random, avoid?: { x: number; z: number }): SearchPlan {
   const def = searchDef(id);
   if (def.random) return pickRandomSearch(menuWind, rand);
-  const spot = pickSpot(def.area, def.lost, def.wind, rand);
+  const spot = (avoid && pickSpot(def.area, def.lost, def.wind, rand, 400, avoid)) || pickSpot(def.area, def.lost, def.wind, rand);
   if (!spot) throw new Error(`no spot in ${def.name}`);
   return { def, area: def.area, start: def.start, spot };
 }
