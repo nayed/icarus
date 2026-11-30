@@ -83,6 +83,8 @@ export interface Telemetry {
 
 const G = 9.81;
 const RHO_WATER = 1025;
+/** for this long after the floats first touch (s), their jolt is left to the touchdown limits, not the over-g one */
+const KEEL_JOLT = 0.5;
 const _r = new THREE.Vector3();
 const _f = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -158,6 +160,8 @@ export class Aircraft {
   keelInWater = 0;
   keelOnGround = 0;
   airborneTime = 0;
+  /** how long the floats have touched the water or the ground without a break (s) */
+  keelTime = 0;
   lastTouchdown: Touchdown | null = null;
   onTouchdown: ((t: Touchdown) => void) | null = null;
   onCrash: ((reason: string) => void) | null = null;
@@ -222,6 +226,7 @@ export class Aircraft {
     this.stalled = false;
     this.overspeed = false;
     this.airborneTime = 0;
+    this.keelTime = 0;
     this.lastTouchdown = null;
     this.throttle = speed > 1 ? 0.6 : 0;
     this.rpm = speed > 1 ? 1700 : AIRCRAFT.idleRpm;
@@ -264,6 +269,7 @@ export class Aircraft {
     for (let i = 0; i < sub; i++) this.substep(h, input, env);
     // telemetry helpers
     this.airborneTime = this.wheelsOnGround + this.keelInWater + this.keelOnGround > 0 ? 0 : this.airborneTime + dt;
+    this.keelTime = this.keelInWater + this.keelOnGround > 0 ? this.keelTime + dt : 0;
   }
 
   private updateActuators(dt: number, input: PilotInput): void {
@@ -499,9 +505,11 @@ export class Aircraft {
     const ias = this.indicatedAirspeed();
     this.overspeed = ias > AIRCRAFT.vne && this.wheelsOnGround === 0;
     if (ias > AIRCRAFT.vBreak) this.crash('overspeed: structural failure');
-    // (only in the air: a touchdown's jolt on the wheels or the floats has its own limits)
+    // (not on the wheels, nor in the first moments on the floats: a touchdown's jolt has its own limits;
+    // skimming or sliding on them after that counts)
     const g = Math.abs(this.accel.y / G + 1);
-    if (g > 7.5 && this.wheelsOnGround + this.keelInWater + this.keelOnGround === 0) this.crash('over-g: structural failure');
+    const jolt = this.keelInWater + this.keelOnGround > 0 && this.keelTime < KEEL_JOLT;
+    if (g > 7.5 && this.wheelsOnGround === 0 && !jolt) this.crash('over-g: structural failure');
   }
 
   crash(reason: string): void {

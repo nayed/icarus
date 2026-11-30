@@ -225,8 +225,9 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   and the panel show OVERSPEED and a clacker sounds. Arcade and Assisted protect the speed: from about
   136 kt the nose comes up by itself and forward stick loses authority, and a dive steeper than 12°
   eases out once the stick is released (Assisted's auto-trim would otherwise hold it). In the air the
-  airframe breaks above 7.5 g; a touchdown's jolt on the wheels or the floats has its own limits
-  instead (the floats break above about 670 fpm, 980 in Arcade).
+  airframe breaks above 7.5 g, and on the floats too once past a touchdown's first half second; the
+  jolt of a touchdown has its own limits instead (the floats break above about 670 fpm, 980 in
+  Arcade), and the wheels theirs. Skimming or sliding on the floats peaks near 3.7 g.
 
 ## Airstrips
 | | where | elevation | runway | take-offs | landing | |
