@@ -189,7 +189,7 @@ export const STRIPS: StripDef[] = [
   {
     // flat lowland among the southern lakes
     id: 'south', name: 'Vatne lake strip', surface: 'paved', cabin: true, departures: [131, 311],
-    center: [1750, 17290], heading: 131, halfLength: 340, halfWidth: 12,
+    center: [1750, 17290], heading: 131, landings: [131, 311], halfLength: 340, halfWidth: 12,
     elevation: 95, padLong: 100, padLat: 60, shoulder: 380,
   },
 ];

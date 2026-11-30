@@ -73,13 +73,17 @@ describe('engine-out targets', () => {
       expect(Math.abs(Math.sin(off)) * 4).toBeLessThanOrEqual(6);
     }
   });
-  it('land on Vika either way the wind allows; every way listed has a clear final from where a glide\'s begins', () => {
+  it('land on Vika and Vatne either way the wind allows; every way listed has a clear final from where a glide\'s begins', () => {
     for (const [from, speed, ways] of [[40, 4, [45]], [220, 10, [225]], [300, 2, [45, 225]]] as [number, number, number[]][]) {
       const wind = baseWind(from, speed);
       const vika = Array.from({ length: 60 }, (_, i) => pickGlideStart(from, speed, wind, seededRandom(600 + i)).target).filter((t) => t.kind === 'strip' && t.strip === 0);
       expect(vika.length, `${from}/${speed}`).toBeGreaterThan(5);
       expect([...new Set(vika.map((t) => t.heading))].sort((a, b) => a - b), `${from}/${speed}`).toEqual(ways);
     }
+    // and Vatne the other way in a westerly
+    const vatne = Array.from({ length: 60 }, (_, i) => pickGlideStart(310, 7, baseWind(310, 7), seededRandom(600 + i)).target).filter((t) => t.kind === 'strip' && STRIPS[t.strip].id === 'south');
+    expect(vatne.length).toBeGreaterThan(5);
+    for (const t of vatne) expect(t.heading).toBe(311);
     STRIPS.forEach((s, i) => {
       for (const h of landingHeadings(s)) expect(approachStart(i, h).dist + landingAim(s), `${s.id} ${h}`).toBeGreaterThanOrEqual(FINAL);
     });
@@ -110,8 +114,9 @@ describe('engine-out landings by the autopilot', () => {
     ['assisted', 300, 2, 3],
     ['simulation', 40, 4, 7],
     ['simulation', 220, 10, 3],
-    // (Vika the other way, in from the northeast)
+    // (Vika the other way, in from the northeast, and Vatne in from the southeast)
     ['assisted', 220, 10, 7],
+    ['simulation', 310, 7, 12],
     ['assisted', 200, 15, 12],
   ] as [FlightModel, number, number, number][])('%s, wind from %i° at %i m/s, start %i', (model, from, speed, seed) => {
     const s = pickGlideStart(from, speed, baseWind(from, speed), seededRandom(seed));

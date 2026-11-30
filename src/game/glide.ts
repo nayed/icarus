@@ -134,9 +134,9 @@ function strips(): number[] {
 /**
  * A random engine-out start in a wind from `windFrom` at `windSpeed` (the air moving at `wind`, m/s):
  * a target, half the time a strip (one with no more than 2 kt of tailwind and 12 kt of crosswind on
- * its final, Vika either way: landingWay), else calm water; should no start
- * for the one drawn turn up (a wind can leave no strip without a tailwind), the other, and should
- * neither, any strip. The start 3–7 km from where its final begins, on the side the final comes from
+ * its final, Vika and Vatne either way: landingWay), else calm water; should no start for the one
+ * drawn turn up (a wind can leave no strip without a tailwind), the other, and should neither, any
+ * strip. The start 3–7 km from where its final begins, on the side the final comes from
  * (within 70°), heading roughly that way (±40°), as high as a glide at PLAN of the glide ratio over the
  * ground in this wind needs plus 60 m, with the ground 60 m below the straight glide in and 150 m below
  * the start, and under the clouds. `avoid` (the last start) keeps the next one at least 5 km away.
