@@ -46,7 +46,9 @@ live in NOTES.md; keep them current when behaviour changes.
 - Airstrips are `STRIPS` in `params.ts`: find a site with `node scripts/stripsearch.ts`, add an autoland
   test (`tests/flight.test.ts`), and append (scripts pin index 0 and 1, Vika and Hestskar, as the classic
   runway start and landing). The landing mode flies in along the strip's heading from `approachStart()`
-  (`src/sim/scenarios.ts`): `tests/landing.test.ts` checks the final is clear and lands on it.
+  (`src/sim/scenarios.ts`): `tests/landing.test.ts` checks the final is clear and lands on it. Engine-out
+  glides may land other ways a strip lists in `landings` (Vika both): `tests/glide.test.ts` checks
+  each final is clear from where a glide's begins.
 - Ring-run circuits are `COURSES` in `src/game/course.ts` (the menu's circuit pane lists them), with any
   number of gates; a gate can be a splash lane (`lane`), and a course a mail run (`mail`), flown at a
   fixed time of day (`time`) or with a tighter par (`parScale`). A new one needs its branch in

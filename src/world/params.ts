@@ -144,8 +144,13 @@ export interface StripDef {
   /** take-off headings with a clear climb-out (terrain under a 9 % climb from lift-off) */
   departures: number[];
   center: Vec2;
-  /** runway heading in degrees, 0 = north (-z), 90 = east (+x) */
+  /** runway heading in degrees, 0 = north (-z), 90 = east (+x): the way it is landed on */
   heading: number;
+  /**
+   * engine-out glides may land on it these ways too (`heading` and the reverse): each final clear from
+   * where a glide's final begins (tests/glide.test.ts); the landing mode keeps to `heading`
+   */
+  landings?: number[];
   halfLength: number;
   halfWidth: number;
   elevation: number;
@@ -159,7 +164,7 @@ export interface StripDef {
 export const STRIPS: StripDef[] = [
   {
     id: 'coastal', name: 'Vika coastal strip', surface: 'paved', cabin: true, departures: [45, 225],
-    center: [600, 6250], heading: 45, halfLength: 450, halfWidth: 13,
+    center: [600, 6250], heading: 45, landings: [45, 225], halfLength: 450, halfWidth: 13,
     elevation: 20, padLong: 90, padLat: 70, shoulder: 420,
   },
   {
@@ -191,6 +196,11 @@ export const STRIPS: StripDef[] = [
 
 /** No trees on a strip, beside it and past its ends (m), fading in over `fade`: a clear runway and approaches. */
 export const STRIP_CLEARING = { ends: 250, sides: 35, fade: 40 };
+
+/** The ways strip `s` may be landed on in an engine-out glide: its heading, and the others it lists. */
+export function landingHeadings(s: StripDef): number[] {
+  return s.landings ?? [s.heading];
+}
 
 export function headingDir(headingDeg: number): Vec2 {
   const a = (headingDeg * Math.PI) / 180;

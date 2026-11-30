@@ -199,12 +199,12 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   Glide down to an airstrip with the gear down, or to calm water with the gear up. Best glide is about
   70 kt, a glide ratio of about 10.5 in still air, gear up or down. Every start has at least one of them
   in reach (`src/game/glide.ts`): half the time a strip (with no more than 2 kt of tailwind and 12 kt of
-  crosswind on its final; never Hestskar, whose final begins too high for a start under the clouds),
-  else water deep, calm (a sea state of 0.3, calmer than a take-off needs: out on the open coast a
-  glide landing skips off the swell; in a strong wind, where nothing is that calm, the heads of the
-  inner fjords) and with a clear landing into the wind, as for the searches. Should no start for the
-  one drawn fit, the other (a wind from the southwest leaves no strip: all water); should neither, any
-  strip whatever the wind. The start is 3–7 km back from where that landing's
+  crosswind on its final; Vika either way, at random where the wind allows both; never Hestskar, whose
+  final begins too high for a start under the clouds), else water deep, calm (a sea state of 0.3,
+  calmer than a take-off needs: out on the open coast a glide landing skips off the swell; in a strong
+  wind, where nothing is that calm, the heads of the inner fjords) and with a clear landing into the
+  wind, as for the searches. Should no start for the one drawn fit, the other (a strong wind from the
+  south leaves no strip: all water); should neither, any strip whatever the wind. The start is 3–7 km back from where that landing's
   final begins (2 km out, 240 m up), on the side the final comes from (within 70°), heading roughly that
   way (±40°), as high as a glide at three quarters of the glide ratio over the ground in this wind needs
   plus 60 m, with the ground 60 m below the straight glide in and 150 m below the start, and under the
@@ -234,14 +234,17 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
 ## Airstrips
 | | where | elevation | runway | take-offs | landing | |
 |---|---|---|---|---|---|---|
-| Vika | the coast, south of the main fjord's mouth | 20 m | 900 m, paved | 045, 225 | 045, from 4.2 km | cabin |
+| Vika | the coast, south of the main fjord's mouth | 20 m | 900 m, paved | 045, 225 | 045, from 4.2 km (engine out also 225, from 1.85 km) | cabin |
 | Hestskar | a shelf north of the main fjord | 798 m | 420 m, gravel | 060, 240 | 060, from 4.2 km | |
 | Hjelle | a shelf between the northern fjord and its north-east arm | 449 m | 600 m, gravel | 277 (the ground rises east) | 097, from 2.2 km | cabin |
 | Botn | the valley floor at the head of the main fjord | 80 m | 560 m, gravel | 262 | 082, from 4.2 km | one way: in from the fjord, out back over it (a mountain wall beyond); cabin |
 | Vatne | lowland among the southern lakes | 95 m | 680 m, paved | 131, 311 | 131, from 3 km | cabin |
 
-Each strip is landed on one way, along its heading: the other way, the final crosses hills (Vika,
-Vatne) or rising ground (Hjelle, Botn); Hestskar's other way is untested.
+Each strip is landed on one way in the landing mode, along its heading: the other way, the final
+crosses hills (Vika, Vatne) or rising ground (Hjelle, Botn); Hestskar's other way is untested.
+Engine-out glides land on Vika either way (`landings` in `params.ts`): from the northeast its final is
+clear for 1.85 km past the hills, enough for a glide's (2 km to an aim point 150 m in), and the way
+there comes over them by one corridor north-northwest of the field.
 
 Sites come from `node scripts/stripsearch.ts <region>`: flat over the whole pad, dry, and a clear
 approach on at least one side (the autoland's: 3.5° to an aim point 120 m in, a corridor ±150 m wide,
@@ -309,7 +312,7 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     It shares that panel with the list of keys: Map and Controls tabs; P opens on the map, I on the keys.
 
 ## Verification (this machine: Intel Lunar Lake iGPU, Linux, headless Chromium through ANGLE/EGL)
-- `npm test`: 216 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
+- `npm test`: 219 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
   landings on all five strips and on the water, landings from each strip's final in the landing mode,
   take-offs in every listed direction from every strip, water takeoff, take-offs from random spots on
   the water and a minute's flight on from random spots in the air, both in random winds up to 15 m/s,
@@ -328,8 +331,9 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   Ukjent's circles and starts in two winds, and the search grade; engine-out starts in five winds up
   to 15 m/s (20 each: reachable at a cautious glide, the ground well below the way there, strips
   without a tailwind or a strong crosswind, water calm and with a clear landing, different each time;
-  a strip about half the time where the wind allows one, never Hestskar), a landing by the autopilot
-  with each model on a strip (touching down on it) and on the water, and the engine-out grade; and
+  a strip about half the time where the wind allows one, never Hestskar; Vika either way the wind
+  allows, each way's final clear), a landing by the autopilot with each model on a strip (touching down
+  on it), onto Vika the other way, and on the water, and the engine-out grade; and
   best runs (kept, ranked, per circuit and per search, unreadable storage).
 - Keyboard flight tests (real key events, from the coastal strip), all three models:
   - runway rest ≤ 0.16 mm drift in 10 s

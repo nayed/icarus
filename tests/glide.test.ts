@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BEST_GLIDE, pickGlideStart } from '../src/game/glide.ts';
+import { BEST_GLIDE, FINAL, pickGlideStart } from '../src/game/glide.ts';
 import { clearLanding, seededRandom } from '../src/game/search.ts';
 import { gradeGlide, type GlideInput } from '../src/game/grading.ts';
-import { glideRun, makeRig } from '../src/sim/scenarios.ts';
+import { approachStart, glideRun, landingAim, makeRig } from '../src/sim/scenarios.ts';
 import { terrainHeight } from '../src/world/terrain.ts';
-import { STRIPS, headingDir } from '../src/world/params.ts';
+import { STRIPS, headingDir, landingHeadings } from '../src/world/params.ts';
 import { MAX_AIR_Y } from '../src/world/airStart.ts';
 import { fetchFactor, seaState } from '../src/world/water.ts';
 import type { FlightModel } from '../src/sim/aircraft.ts';
@@ -52,7 +52,7 @@ describe.each([
         expect(seaState(speed) * fetchFactor(t.x + dx * 650), at).toBeLessThanOrEqual(Math.max(0.3, seaState(speed) * 0.26));
         expect(clearLanding(t.x + dx * 650, t.z + dz * 650, t.heading), at).toBe(true);
       } else {
-        expect(STRIPS[t.strip].heading, at).toBe(t.heading);
+        expect(landingHeadings(STRIPS[t.strip]), at).toContain(t.heading);
       }
     }
   });
@@ -73,10 +73,23 @@ describe('engine-out targets', () => {
       expect(Math.abs(Math.sin(off)) * 4).toBeLessThanOrEqual(6);
     }
   });
+  it('land on Vika either way the wind allows; every way listed has a clear final from where a glide\'s begins', () => {
+    for (const [from, speed, ways] of [[40, 4, [45]], [220, 10, [225]], [300, 2, [45, 225]]] as [number, number, number[]][]) {
+      const wind = baseWind(from, speed);
+      const vika = Array.from({ length: 60 }, (_, i) => pickGlideStart(from, speed, wind, seededRandom(600 + i)).target).filter((t) => t.kind === 'strip' && t.strip === 0);
+      expect(vika.length, `${from}/${speed}`).toBeGreaterThan(5);
+      expect([...new Set(vika.map((t) => t.heading))].sort((a, b) => a - b), `${from}/${speed}`).toEqual(ways);
+    }
+    STRIPS.forEach((s, i) => {
+      for (const h of landingHeadings(s)) expect(approachStart(i, h).dist + landingAim(s), `${s.id} ${h}`).toBeGreaterThanOrEqual(FINAL);
+    });
+  });
   it.each([
     [40, 4],
     [130, 7],
     [0, 0],
+    // (from the southwest: Vika the other way)
+    [220, 10],
   ])('are a strip about half the time in a wind from %i° at %i m/s, never the mountain strip (its final begins too high)', (from, speed) => {
     const wind = baseWind(from, speed);
     const targets = Array.from({ length: 60 }, (_, i) => pickGlideStart(from, speed, wind, seededRandom(400 + i)).target);
@@ -97,6 +110,8 @@ describe('engine-out landings by the autopilot', () => {
     ['assisted', 300, 2, 3],
     ['simulation', 40, 4, 7],
     ['simulation', 220, 10, 3],
+    // (Vika the other way, in from the northeast)
+    ['assisted', 220, 10, 7],
     ['assisted', 200, 15, 12],
   ] as [FlightModel, number, number, number][])('%s, wind from %i° at %i m/s, start %i', (model, from, speed, seed) => {
     const s = pickGlideStart(from, speed, baseWind(from, speed), seededRandom(seed));

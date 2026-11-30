@@ -74,14 +74,15 @@ export function landingAim(s: StripDef): number {
 }
 
 /**
- * Where the landing mode starts for strip i, on final for its heading: on the glide path, 4.2 km before
- * the threshold, or nearer where the ground further out than 1 km comes within 30 m plus 1 % of the
- * distance of the path (75 m either side of it: Hjelle's final starts past a ridge 2.6 km out). `dist`
- * is the distance to the threshold.
+ * Where the landing mode starts for strip i, on final for its heading (or `heading`, another way an
+ * engine-out glide may land on it: landingHeadings): on the glide path, 4.2 km before the threshold,
+ * or nearer where the ground further out than 1 km comes within 30 m plus 1 % of the distance of the
+ * path (75 m either side of it: Hjelle's final starts past a ridge 2.6 km out). `dist` is the
+ * distance to the threshold.
  */
-export function approachStart(i: number): { x: number; y: number; z: number; heading: number; dist: number } {
+export function approachStart(i: number, heading = STRIPS[i].heading): { x: number; y: number; z: number; heading: number; dist: number } {
   const s = STRIPS[i];
-  const [dx, dz] = headingDir(s.heading);
+  const [dx, dz] = headingDir(heading);
   const tan = Math.tan((LANDING_GLIDE.angle * Math.PI) / 180);
   const path = (a: number) => s.elevation + LANDING_GLIDE.wheels + (a + landingAim(s)) * tan;
   // `a` metres before the threshold, `b` metres to the right of the centreline
@@ -95,7 +96,7 @@ export function approachStart(i: number): { x: number; y: number; z: number; hea
     }
   }
   const [x, z] = at(dist, 0);
-  return { x, y: path(dist), z, heading: s.heading, dist };
+  return { x, y: path(dist), z, heading, dist };
 }
 
 export function placeOnRunway(r: Rig, i: number, back: number, heading = STRIPS[i].heading): void {

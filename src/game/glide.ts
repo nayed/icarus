@@ -4,7 +4,7 @@
 // back from where that final begins, high enough to glide there at a cautious glide ratio in the
 // wind, with the ground well below the straight glide in. Checked on the CPU terrain.
 import { terrainHeight } from '../world/terrain.ts';
-import { STRIPS, START_BOX, headingDir } from '../world/params.ts';
+import { STRIPS, START_BOX, headingDir, landingHeadings } from '../world/params.ts';
 import { approachStart, landingAim } from '../sim/scenarios.ts';
 import { MAX_AIR_Y } from '../world/airStart.ts';
 import { OFF_WIND, PATTERN, clearLanding } from './search.ts';
@@ -54,7 +54,7 @@ export interface GlideStart {
 }
 
 /** the final: 2 km, begun 240 m above the aim point (about 7°: steeper than the glide, so there is height to spare) */
-const FINAL = 2000;
+export const FINAL = 2000;
 const FINAL_HEIGHT = 240;
 
 function target(kind: GlideTarget['kind'], strip: number, x: number, y: number, z: number, heading: number, clear: number): GlideTarget {
@@ -62,13 +62,27 @@ function target(kind: GlideTarget['kind'], strip: number, x: number, y: number, 
   return { kind, strip, x, y, z, heading, key: { x: x - dx * FINAL, y: y + FINAL_HEIGHT, z: z - dz * FINAL }, room: Math.max(0, clear - FINAL - 300) };
 }
 
-/** Strip i's aim point, landed on along its heading (as the landing mode does). */
-export function stripTarget(i: number): GlideTarget {
+/** Strip i's aim point, landed on along `heading`: its own (as the landing mode does), or another of its landingHeadings. */
+export function stripTarget(i: number, heading = STRIPS[i].heading): GlideTarget {
   const s = STRIPS[i];
-  const [dx, dz] = headingDir(s.heading);
+  const [dx, dz] = headingDir(heading);
   const back = s.halfLength - landingAim(s);
-  // (its final is clear from where the landing mode starts it: approachStart)
-  return target('strip', i, s.center[0] - dx * back, s.elevation, s.center[1] - dz * back, s.heading, approachStart(i).dist + landingAim(s));
+  // (its final is clear as far out as the landing mode would start it that way: approachStart)
+  return target('strip', i, s.center[0] - dx * back, s.elevation, s.center[1] - dz * back, heading, approachStart(i, heading).dist + landingAim(s));
+}
+
+/**
+ * The way to land on strip s in a wind from `windFrom` at `windSpeed`: of its landingHeadings, one
+ * with no more than 2 kt of tailwind and 12 kt of crosswind (either, if both: Vika's way in from the
+ * northeast comes over the hills by one narrow corridor, so always taking it in a light westerly would
+ * start every other flight there), or -1; with `any`, the most into the wind whatever it is.
+ */
+function landingWay(s: (typeof STRIPS)[number], windFrom: number, windSpeed: number, rand: () => number, any: boolean): number {
+  const hs = landingHeadings(s);
+  const off = (h: number) => ((windFrom - h) * Math.PI) / 180;
+  if (any) return hs.reduce((a, b) => (Math.cos(off(b)) > Math.cos(off(a)) ? b : a));
+  const open = hs.filter((h) => Math.cos(off(h)) * windSpeed >= -1 && Math.abs(Math.sin(off(h))) * windSpeed <= 6);
+  return open.length === 0 ? -1 : open.length === 1 ? open[0] : open[Math.floor(rand() * open.length)];
 }
 
 /**
@@ -120,12 +134,12 @@ function strips(): number[] {
 /**
  * A random engine-out start in a wind from `windFrom` at `windSpeed` (the air moving at `wind`, m/s):
  * a target, half the time a strip (one with no more than 2 kt of tailwind and 12 kt of crosswind on
- * its final), else calm water; should no start for the one drawn turn up (a wind can leave no strip
- * without a tailwind), the other, and should neither, any strip. The start 3–7 km from where its
- * final begins, on the side the final comes from (within 70°), heading roughly that way (±40°), as
- * high as a glide at PLAN of the glide ratio over the ground in this wind needs plus 60 m, with the
- * ground 60 m below the straight glide in and 150 m below the start, and under the clouds. `avoid`
- * (the last start) keeps the next one at least 5 km away.
+ * its final, Vika either way: landingWay), else calm water; should no start
+ * for the one drawn turn up (a wind can leave no strip without a tailwind), the other, and should
+ * neither, any strip. The start 3–7 km from where its final begins, on the side the final comes from
+ * (within 70°), heading roughly that way (±40°), as high as a glide at PLAN of the glide ratio over the
+ * ground in this wind needs plus 60 m, with the ground 60 m below the straight glide in and 150 m below
+ * the start, and under the clouds. `avoid` (the last start) keeps the next one at least 5 km away.
  */
 export function pickGlideStart(windFrom: number, windSpeed: number, wind: { x: number; z: number }, rand: () => number = Math.random, avoid?: { x: number; z: number }): GlideStart {
   const ks = strips();
@@ -137,9 +151,8 @@ export function pickGlideStart(windFrom: number, windSpeed: number, wind: { x: n
     const pass = Math.floor(i / 300);
     if (pass === 2 || (pass === 0) === strip) {
       const k = ks[Math.floor(rand() * ks.length)];
-      const s = STRIPS[k];
-      const off = ((windFrom - s.heading) * Math.PI) / 180;
-      t = pass < 2 && (Math.cos(off) * windSpeed < -1 || Math.abs(Math.sin(off)) * windSpeed > 6) ? null : stripTarget(k);
+      const h = landingWay(STRIPS[k], windFrom, windSpeed, rand, pass === 2);
+      t = h < 0 ? null : stripTarget(k, h);
     } else t = waterTarget(windFrom, windSpeed, rand);
     if (!t) continue;
     const back = ((t.heading + 180 + (rand() * 2 - 1) * 70) * Math.PI) / 180;
