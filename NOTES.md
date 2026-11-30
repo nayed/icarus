@@ -199,10 +199,12 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   Glide down to an airstrip with the gear down, or to calm water with the gear up. Best glide is about
   70 kt, a glide ratio of about 10.5 in still air, gear up or down. Every start has at least one of them
   in reach (`src/game/glide.ts`): half the time a strip (with no more than 2 kt of tailwind and 12 kt of
-  crosswind on its final: in a wind that leaves none, any strip), else water deep, calm (a sea state of
-  0.3, calmer than a take-off needs: out on the open coast a glide landing skips off the swell; in a
-  strong wind, where nothing is that calm, the heads of the inner fjords) and with a clear landing into
-  the wind, as for the searches. The start is 3–7 km back from where that landing's
+  crosswind on its final; never Hestskar, whose final begins too high for a start under the clouds),
+  else water deep, calm (a sea state of 0.3, calmer than a take-off needs: out on the open coast a
+  glide landing skips off the swell; in a strong wind, where nothing is that calm, the heads of the
+  inner fjords) and with a clear landing into the wind, as for the searches. Should no start for the
+  one drawn fit, the other (a wind from the southwest leaves no strip: all water); should neither, any
+  strip whatever the wind. The start is 3–7 km back from where that landing's
   final begins (2 km out, 240 m up), on the side the final comes from (within 70°), heading roughly that
   way (±40°), as high as a glide at three quarters of the glide ratio over the ground in this wind needs
   plus 60 m, with the ground 60 m below the straight glide in and 150 m below the start, and under the

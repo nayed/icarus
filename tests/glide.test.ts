@@ -71,6 +71,18 @@ describe('engine-out targets', () => {
       expect(Math.abs(Math.sin(off)) * 4).toBeLessThanOrEqual(6);
     }
   });
+  it.each([
+    [40, 4],
+    [130, 7],
+    [0, 0],
+  ])('are a strip about half the time in a wind from %i° at %i m/s, never the mountain strip (its final begins too high)', (from, speed) => {
+    const wind = baseWind(from, speed);
+    const targets = Array.from({ length: 60 }, (_, i) => pickGlideStart(from, speed, wind, seededRandom(400 + i)).target);
+    const strips = targets.filter((t) => t.kind === 'strip');
+    expect(strips.length).toBeGreaterThan(20);
+    expect(strips.length).toBeLessThan(40);
+    expect(strips.some((t) => STRIPS[t.strip].id === 'mountain')).toBe(false);
+  });
 });
 
 describe('engine-out landings by the autopilot', () => {

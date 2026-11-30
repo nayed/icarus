@@ -107,23 +107,38 @@ function floorAlong(a: { x: number; z: number }, b: { x: number; z: number }): (
 }
 
 /**
+ * The strips a start fits under the clouds for, 3 km out in still air: not the mountain strip, whose
+ * final begins too high.
+ */
+let glideStrips: number[] | null = null;
+function strips(): number[] {
+  glideStrips ??= STRIPS.map((_, i) => i).filter((i) => stripTarget(i).key.y + 3000 / (GLIDE_RATIO * PLAN * 1.05) + 60 <= MAX_AIR_Y);
+  return glideStrips;
+}
+
+/**
  * A random engine-out start in a wind from `windFrom` at `windSpeed` (the air moving at `wind`, m/s):
- * a target, half the time a strip (one with no more than 2 kt of tailwind and 12 kt of crosswind on its final), else calm
- * water; the start 3–7 km from where its final begins, on the side the final comes from (within 70°),
- * heading roughly that way (±40°), as high as a glide at PLAN of the glide ratio over the ground in this
- * wind needs plus 60 m, with the ground 60 m below the straight glide in and 150 m below the start, and
- * under the clouds. `avoid` (the last start) keeps the next one at least 5 km away.
+ * a target, half the time a strip (one with no more than 2 kt of tailwind and 12 kt of crosswind on
+ * its final), else calm water; should no start for the one drawn turn up (a wind can leave no strip
+ * without a tailwind), the other, and should neither, any strip. The start 3–7 km from where its
+ * final begins, on the side the final comes from (within 70°), heading roughly that way (±40°), as
+ * high as a glide at PLAN of the glide ratio over the ground in this wind needs plus 60 m, with the
+ * ground 60 m below the straight glide in and 150 m below the start, and under the clouds. `avoid`
+ * (the last start) keeps the next one at least 5 km away.
  */
 export function pickGlideStart(windFrom: number, windSpeed: number, wind: { x: number; z: number }, rand: () => number = Math.random, avoid?: { x: number; z: number }): GlideStart {
-  for (let i = 0; i < 600; i++) {
+  const ks = strips();
+  // (drawn once: retried until it fits, a strip turns up as often as the water, though fewer of their starts fit)
+  const strip = rand() < 0.5;
+  for (let i = 0; i < 900; i++) {
     let t: GlideTarget | null;
-    // (should a wind leave none of them, the second half of the tries takes any strip)
-    const any = i >= 300;
-    if (any || rand() < 0.5) {
-      const k = Math.floor(rand() * STRIPS.length);
+    // (300 tries for the kind drawn, 300 for the other, then any strip whatever the wind)
+    const pass = Math.floor(i / 300);
+    if (pass === 2 || (pass === 0) === strip) {
+      const k = ks[Math.floor(rand() * ks.length)];
       const s = STRIPS[k];
       const off = ((windFrom - s.heading) * Math.PI) / 180;
-      t = !any && (Math.cos(off) * windSpeed < -1 || Math.abs(Math.sin(off)) * windSpeed > 6) ? null : stripTarget(k);
+      t = pass < 2 && (Math.cos(off) * windSpeed < -1 || Math.abs(Math.sin(off)) * windSpeed > 6) ? null : stripTarget(k);
     } else t = waterTarget(windFrom, windSpeed, rand);
     if (!t) continue;
     const back = ((t.heading + 180 + (rand() * 2 - 1) * 70) * Math.PI) / 180;
