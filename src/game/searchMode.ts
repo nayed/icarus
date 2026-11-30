@@ -77,7 +77,7 @@ export class Search extends GameMode {
 
   private touchdown(t: Touchdown): void {
     if (!t.onWater) return;
-    if (this.td && this.app.ac.airborneTime < BOUNCE) this.bounces++;
+    if (this.td && t.airTime < BOUNCE) this.bounces++;
     else {
       this.td = t;
       this.bounces = 0;

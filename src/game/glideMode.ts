@@ -47,7 +47,7 @@ export class EngineOut extends GameMode {
 
   private touchdown(t: Touchdown): void {
     if (this.failedAt < 0) return;
-    if (this.td && this.app.ac.airborneTime < BOUNCE) {
+    if (this.td && t.airTime < BOUNCE) {
       this.bounces++;
       return;
     }

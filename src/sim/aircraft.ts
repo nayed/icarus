@@ -46,6 +46,8 @@ export interface Touchdown {
   onWater: boolean;
   onRunway: boolean;
   gearDown: boolean;
+  /** how long it had been in the air (s): airborneTime is already back to 0 when onTouchdown runs */
+  airTime: number;
 }
 
 export interface Telemetry {
@@ -763,6 +765,7 @@ export class Aircraft {
       onWater: water,
       onRunway: env.onRunway(this.pos.x, this.pos.z),
       gearDown: this.gear > 0.9,
+      airTime: this.airborneTime,
     };
     this.airborneTime = 0;
     this.lastTouchdown = td;
