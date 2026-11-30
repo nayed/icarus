@@ -274,7 +274,7 @@ export interface GlideInput {
   bounces: number;
   /** came to rest where it should: on the strip, or afloat */
   stopped: boolean;
-  /** what went wrong besides a crash (off the strip, wheels up on it, gear down on the water), or '' */
+  /** what went wrong besides a crash (off the strip, wheels up on it, gear down on the water, off its end or aground after), or '' */
   fault: string;
   crashed: boolean;
   crashReason: string;
@@ -284,9 +284,9 @@ export interface GlideInput {
 }
 
 /**
- * Engine out: down safely is the point. A crash, or a touchdown on the wrong surface or with the gear
- * the wrong way, is an F; otherwise the touchdown is graded (sink rate, wings level, bounces), and
- * coming to rest on the strip or afloat counts too.
+ * Engine out: down safely is the point. A crash, a touchdown on the wrong surface or with the gear the
+ * wrong way, or running off the strip or aground after it, is an F; otherwise the touchdown is graded
+ * (sink rate, wings level, bounces), and coming to rest on the strip or afloat counts too.
  */
 export function gradeGlide(g: GlideInput): ModeResult {
   const fpm = g.sinkRate * 196.85;

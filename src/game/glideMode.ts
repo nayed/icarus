@@ -99,14 +99,18 @@ export class EngineOut extends GameMode {
     const td = this.td;
     const water = !!td?.onWater;
     const where = water ? 'the water' : this.strip >= 0 ? `the ${STRIPS[this.strip].name}` : 'the ground';
-    // what went wrong: put down off a strip, wheels up on one, gear down on the water, or not at all
+    // what went wrong: put down off a strip, wheels up on one, gear down on the water, or not at all;
+    // or after it, off the end of the strip, or from the water up onto the shore (the floats on the bottom)
     let fault = '';
     if (!td) fault = ac.crashed ? '' : 'Never landed';
     else if (!water && this.strip < 0) fault = 'Off-field landing: not a strip';
     else if (!water && !td.gearDown) fault = 'Wheels up on the strip: floats damaged';
     else if (water && td.gearDown) fault = 'Gear down on the water';
-    const stopped = !ac.crashed && (water ? ac.keelInWater > 0 : app.env.onRunway(ac.pos.x, ac.pos.z) && Math.hypot(ac.vel.x, ac.vel.z) < 0.6);
-    if (!fault && td && !water && !stopped) fault = 'Ran off the strip';
+    const slow = Math.hypot(ac.vel.x, ac.vel.z) < 0.6;
+    const aground = water && ac.keelOnGround > 0;
+    const stopped = !ac.crashed && slow && (water ? ac.keelInWater > 0 && !aground : app.env.onRunway(ac.pos.x, ac.pos.z));
+    if (!fault && td && !ac.crashed && !water && !stopped) fault = 'Ran off the strip';
+    if (!fault && td && !ac.crashed && aground) fault = 'Ran aground: floats damaged';
     this.result = gradeGlide({
       where,
       touchedDown: !!td,

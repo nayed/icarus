@@ -210,8 +210,8 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   Restart keeps the start.
   - The maps show the glide range, a dashed ring around the aircraft: how far a glide still reaches in
     still air, at 0.85 of the glide ratio, from its height above the sea.
-  - Graded on getting down: a crash, a touchdown off a strip on land, wheels up on a strip or gear down
-    on the water is an F. Otherwise the first touchdown (sink rate 55 %, wings level 20 %, bounces 12
+  - Graded on getting down: a crash, a touchdown off a strip on land, wheels up on a strip, gear down
+    on the water, or running off the strip or aground after the touchdown is an F. Otherwise the first touchdown (sink rate 55 %, wings level 20 %, bounces 12
     points each) and coming to rest on the strip or afloat (25 %). It ends at rest, or after 15 minutes.
 - Arcade: rate-command attitude, protected stall. Assisted: real aerodynamics with auto-trim, turn
   coordination, wing leveller and stall protection. Simulation: raw aerodynamics with no protections

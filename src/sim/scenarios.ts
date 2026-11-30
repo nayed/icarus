@@ -1122,5 +1122,5 @@ export function glideRun(model: FlightModel, start: { x: number; y: number; z: n
     if (still > 1.5) break;
   }
   const p = r.ac.pos;
-  return { touchdown: pilot.touchdown, crashed: r.ac.crashed, crashReason: r.ac.crashReason, stopped: still > 1.5, onRunway: r.env.onRunway(p.x, p.z), afloat: r.ac.keelInWater > 0, minAgl, seconds: i * SIM_DT };
+  return { touchdown: pilot.touchdown, crashed: r.ac.crashed, crashReason: r.ac.crashReason, stopped: still > 1.5, onRunway: r.env.onRunway(p.x, p.z), afloat: r.ac.keelInWater > 0 && r.ac.keelOnGround === 0, minAgl, seconds: i * SIM_DT };
 }
