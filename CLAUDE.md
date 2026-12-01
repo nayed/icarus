@@ -17,9 +17,9 @@ live in NOTES.md; keep them current when behaviour changes.
 - Browser checks, headless Chromium; each fails on any console error, shader error or failed request:
   - `npm run parity`: terrain identical on CPU and GPU
   - `node scripts/flight.mjs [--models=simulation]`: keyboard flight tests per flight model
-  - `node scripts/modes.mjs [--only=rings,landing,free,search,glide]`: ring run, landings, crash, free
-    flight's random starts, the searches, engine-out glides (all of it takes about 30 min: run the
-    modes a change touches)
+  - `node scripts/modes.mjs [--only=rings,landing,free,search,glide,drop]`: ring run, landings, crash,
+    free flight's random starts, the searches, engine-out glides, a supply run (all of it takes about
+    30 min: run the modes a change touches)
   - `node scripts/uishots.mjs`: menu → flight → pause → results flow, desktop and phone
   - `node scripts/fallbacks.mjs`: `?force=nowebgl2|nofloat|logdepth`
   - `node scripts/maps.mjs`: the map image, the HUD's moving map and the pause screen's chart
@@ -70,6 +70,11 @@ live in NOTES.md; keep them current when behaviour changes.
   `GlidePilot` (`src/sim/scenarios.ts`) can land on with the engine stopped: the glide ratio, best glide
   speed and calm-water limit there were measured with the flight model; retune them with it (the tests
   and `scripts/modes.mjs` glide from seeded starts in several winds).
+- Supply runs (`pickDropRun()` in `src/game/drop.ts`) are placed for the autopilot's `DropPilot`
+  (`src/sim/scenarios.ts`), which keeps over the ground they were checked for: the pass (`PASS`), as
+  far either side as the wind drifts a parcel, and room to circle at its ends. The parcel's fall
+  (`src/sim/parcel.ts`) and the drift allowance there go together; retune them with it (the tests fly
+  whole runs with each model, and `scripts/modes.mjs --only=drop` one in the browser).
 - Free flights on the water and in the air start at random spots (`src/world/waterStart.ts`,
   `src/world/airStart.ts`), checked on the CPU terrain. The water checks assume a lift-off within 700 m
   and seas no rougher than `MAX_SEA`: retune them with the flight model or the waves (the tests fly

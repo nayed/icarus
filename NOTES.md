@@ -18,8 +18,9 @@ not part of this repository.
   forces software rendering):
   - `npm run parity`: GPU ↔ CPU terrain (GLSL vs TS, and the real clipmap meshes rasterised vs `drawnHeight()`)
   - `node scripts/flight.mjs`: keyboard flight tests for each flight model
-  - `node scripts/modes.mjs [--only=rings,landing,free,search,glide]`: ring run, landings, crash, free
-    flight's random starts, the searches, engine-out glides (all of it takes about 30 min)
+  - `node scripts/modes.mjs [--only=rings,landing,free,search,glide,drop]`: ring run, landings, crash,
+    free flight's random starts, the searches, engine-out glides, a supply run (all of it takes about
+    30 min)
   - `node scripts/uishots.mjs`: menu → flight → pause → results flow, desktop and phone
   - `node scripts/fallbacks.mjs`: no WebGL2, no float render targets, logarithmic depth
   - `node scripts/maps.mjs`: the map image against the terrain, the HUD map heading-up (its pixels
@@ -37,12 +38,12 @@ not part of this repository.
   - `npm run perf`: GPU time (timer queries), main-thread time and frame interval per preset and view
   - `npm run profile`: per-pass GPU timings by reading pixels back after each pass; misleading on
     integrated GPUs (they change clocks when the pipeline stalls), so measure with `npm run perf`
-- URL flags: `?q=low|medium|high`, `?t=dawn|day|golden|dusk|night|<hours>`, `?mode=free|rings|landing|search|glide`
+- URL flags: `?q=low|medium|high`, `?t=dawn|day|golden|dusk|night|<hours>`, `?mode=free|rings|landing|search|glide|drop`
   with `&start=runway|water|air` (skips the menu; `&strip=coastal|mountain|north|east|south` picks the
   strip, `&water=x,z,heading` the spot on the water and `&air=x,y,z,heading` the one in the air, else
   they are random; `&course=fjord|summits|islands|gorge|splash|aurora|stairs|tour|mail` the ring run's circuit, else Fjordruta;
   `&search=boat|kayak|tent|random` the search, else Sjarken, and `&seed=<n>` where they are in it, else
-  random; for an engine-out flight `&seed=<n>` pins where it starts),
+  random; for an engine-out flight `&seed=<n>` pins where it starts, and for a supply drop its cabins),
   `?model=arcade|assisted|simulation`, `?noui`, `?nohud`, `?debug` (test API on `window.__icarus`),
   `?cam=x,y,z,yaw,pitch`, `?force=nowebgl2|nofloat|logdepth|noatlas`.
 - Preferences (mode, start, ring-run circuit, search, time, model, quality, sliders, map on/off) persist
@@ -56,6 +57,7 @@ not part of this repository.
 | Rudder | Q / E |
 | Throttle | R / F |
 | Brakes | Space |
+| Drop a parcel (supply drop) | Space, in the air |
 | Flaps down / up | X / Z |
 | Gear | G (down for the strips, up for the water: the aircraft is an amphibian) |
 | Trim | Y / T |
@@ -218,6 +220,29 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
     touchdown (sink rate 55 %, wings level 20 %, bounces 12 points each) and coming to rest on the
     strip or afloat (25 %); "Glided" is the way and the time from the engine stopping to the
     touchdown. It ends at rest, or after 15 minutes.
+- Supply drop (`src/game/dropMode.ts`): a parcel each for three cabins with no strip near them, drawn
+  anew every run (`src/game/drop.ts`; Restart keeps them), in the menu's wind. From a start in the air,
+  fly to each cabin, come in low along its run-in into the wind, and drop (Space, in the air, within
+  1.5 km of the cabin) so the parcel comes down on the white cross beside it. It falls free for 0.8 s,
+  the static line opens its canopy, and it sinks at 6 m/s, drifting with the wind (gusts and all:
+  `src/sim/parcel.ts`): from 120 m at 75 kt it carries some 50 m on and comes down in 20 s, and every
+  m/s of wind across the pass drifts it about 20 m. Orange smoke beside the cabin being flown to shows
+  the wind. Arcade marks on the HUD where a parcel dropped now would come down (the same fall flown
+  ahead in the mean wind); Assisted and Simulation judge it by eye.
+  - The cabins stand on dry, fairly flat open ground with no trees within 80 m (open ground is rare
+    below the treeline, so they are mostly on the fjell, 450–950 m up), 2.5 km or more from any strip,
+    each with a pass 120 m above it into the wind: within 70° in a light wind, more nearly into a
+    strong one so a parcel never drifts more than 150 m across the pass (about 30° at 10 m/s, 20° at
+    15 m/s). Its line is clear of the ground by 60 m from 4.2 km short of the cabin (3 km of run-in and
+    1.2 km to line up on it) to 1 km past, as far either side as the wind drifts a parcel, and there is
+    room to circle at the pass's height where lining up begins and where the pass ends. The next cabin
+    is 3–7 km on, over ground low enough to cross 150 m above it under the clouds; the start is in the
+    air 3.5–5.5 km short of where lining up for the first begins. Picked from a scan for open ground
+    over the whole map, made once (a third of a second), each run in well under a tenth of a second.
+  - Graded on how near each parcel came down to its cross (80 %: full marks within 5 m, 85 at 15 m,
+    60 at 30 m, nothing past 150 m or in the water, averaged over the three) and the time against
+    par (20 %: the run's way at 42 m/s and a minute and a half a cabin). It ends with the last parcel
+    down, or at three times par.
 - Arcade: rate-command attitude, protected stall. Assisted: real aerodynamics with auto-trim, turn
   coordination, wing leveller and stall protection. Simulation: raw aerodynamics with no protections
   (propeller torque, P-factor and adverse yaw are left for the pilot).
@@ -313,7 +338,7 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     It shares that panel with the list of keys: Map and Controls tabs; P opens on the map, I on the keys.
 
 ## Verification (this machine: Intel Lunar Lake iGPU, Linux, headless Chromium through ANGLE/EGL)
-- `npm test`: 223 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
+- `npm test`: 261 tests pass (9 skipped: checks that apply to other circuits). Coverage: for each flight model, takeoff, runway rest (< 1 mm drift),
   landings on all five strips and on the water, landings from each strip's final in the landing mode,
   take-offs in every listed direction from every strip, water takeoff, take-offs from random spots on
   the water and a minute's flight on from random spots in the air, both in random winds up to 15 m/s,
@@ -335,7 +360,13 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   without a tailwind or a strong crosswind, water calm and with a clear landing, different each time;
   a strip about half the time where the wind allows one, never Hestskar; Vika and Vatne either way
   the wind allows, each way's final clear), a landing by the autopilot with each model on a strip
-  (touching down on it), onto Vika and Vatne the other way, and on the water, and the engine-out grade; and
+  (touching down on it), onto Vika and Vatne the other way, and on the water, and the engine-out grade;
+  the supply parcel (its fall, the canopy, its drift with the wind, and the predicted landing within a
+  few metres), supply runs in six winds up to 15 m/s (10 each: cabins on dry, flat open ground away
+  from the strips, passes into the wind clear of the ground as far either side as a parcel drifts, the
+  cabins 3–7 km apart, the start clear and heading for the first, different each time, a new run 5 km
+  from the last), the autopilot flying whole runs with each model and single cabins in 10 and 15 m/s
+  (each parcel within 10 m of its cross), and the supply run's grade; and
   best runs (kept, ranked, per circuit and per search, unreadable storage).
 - Keyboard flight tests (real key events, from the coastal strip), all three models:
   - runway rest ≤ 0.16 mm drift in 10 s
@@ -394,10 +425,17 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     held there dived it under the path when the flaps came up), and onto a strip never levels off in
     the last 60 m (that ballooned it, and it reached the flare slow).
     Its technique, not the starts: water without power is the harder choice for a pilot too
+  - supply drop, from a seeded run in the default wind: the HUD points to cabin 1 and the map shows the
+    three; Space far from a cabin is refused; the autopilot flies the run (S, 100: the parcels 6, 3 and
+    3 m from their crosses, 12:24 against a par of 15:00), with no aiming mark outside Arcade; Retry
+    keeps the cabins; in Arcade the mark shows near the first cabin. In a sweep of 6 runs in each of
+    four winds (2–15 m/s) with each model (`scripts/scratch`), the autopilot flew all 72 without a crash,
+    no lower than 50 m above the ground, and all 216 parcels came down within 11 m of their crosses
+    (within 10 m but for five at 15 m/s); runs take 12–21 minutes, longest into a strong wind
 - UI flow (menu → Enter → pause → slider → resume → results → menu, and I for the controls in the menu
   and in flight) at 1920×1080 and 390×844, with the circuits and searches panes (tiles, best runs,
   Back on a phone) and a search started from the menu in its own time and wind, the next flight back in
-  the menu's. The menu fits at 1920×1080, 1366×768 and 1280×800: up to 1120 px tall the five modes go
+  the menu's. The menu fits at 1920×1080, 1366×768 and 1280×800: up to 1120 px tall the six modes go
   two by two, titles only, with the chosen one's line under them (up to 860 px without it). Around 900
   px tall (1440×900, 1536×864) the settings scroll a little and Fly stays in view.
 - Fallbacks render with no console errors: `nowebgl2`, `nofloat`, `logdepth`, `nofloat,logdepth`.

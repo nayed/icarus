@@ -76,6 +76,9 @@ and its instrument panel, even the engine sound. There are no models, textures o
 - **Engine out**: a few seconds into a cruise the engine coughs and stops. Glide down to an airstrip
   with the gear down, or to calm water with the gear up. There is always one in reach, but the choice is
   yours, and the map shows how far your glide still goes.
+- **Supply drop**: three cabins on the fjell with no airstrip near them, a parcel for each. Come in low
+  into the wind and drop it (Space) so it lands on the white cross; the smoke shows the wind, and the
+  parcel drifts with it under its little parachute. New cabins every time.
 
 <p>
   <img src="docs/screenshots/ring-run.jpg" alt="Lining up for gate 3 of the ring run" width="49%">
