@@ -11,7 +11,7 @@ export interface Metric {
 }
 
 export interface ModeResult {
-  mode: 'rings' | 'landing' | 'search' | 'glide' | 'free';
+  mode: 'rings' | 'landing' | 'search' | 'glide' | 'drop' | 'free';
   title: string;
   grade: Grade;
   /** headline number (time or score) */
@@ -313,6 +313,52 @@ export function gradeGlide(g: GlideInput): ModeResult {
       { label: 'Sink rate', value: g.crashed || !g.touchedDown ? '—' : `${Math.round(fpm)} fpm`, score: down ? sinkS / 100 : 0 },
       { label: 'Wings level', value: g.crashed || !g.touchedDown ? '—' : `${Math.abs(g.bank).toFixed(1)}°`, score: down ? bankS / 100 : 0 },
       { label: 'Came to rest', value: g.stopped ? (g.where === 'the water' ? 'afloat' : 'on the strip') : 'no', score: down ? restS / 100 : 0 },
+    ],
+  };
+}
+
+export interface DropInput {
+  /** per cabin: how far its parcel came down from the cross (m), and whether in the water; null if none */
+  parcels: ({ dist: number; onWater: boolean } | null)[];
+  /** from the start to the last parcel down (s), and par for the run */
+  seconds: number;
+  par: number;
+  crashed: boolean;
+  crashReason: string;
+}
+
+/** A parcel's score: on the cross is full marks, 15 m off 85, 30 m 60, 60 m 30, past 150 m (or in the water) nothing. */
+export function parcelScore(p: { dist: number; onWater: boolean } | null): number {
+  if (!p || p.onWater) return 0;
+  return curve(p.dist, [[0, 100], [5, 100], [15, 85], [30, 60], [60, 30], [100, 10], [150, 0]]);
+}
+
+/**
+ * A supply run: the parcels' landings (80 %: each cabin's, parcelScore, averaged over the three) and the
+ * time against par (20 %). A crash is an F; a cabin without its parcel scores nothing.
+ */
+export function gradeDrop(d: DropInput): ModeResult {
+  const scores = d.parcels.map(parcelScore);
+  const accuracy = scores.reduce((a, b) => a + b, 0) / Math.max(1, d.parcels.length);
+  const timeS = curve(d.seconds / d.par, [[0, 100], [1, 100], [1.5, 50], [2, 0]]);
+  const score = d.crashed ? 0 : Math.round(accuracy * 0.8 + timeS * 0.2);
+  const grade: Grade = d.crashed ? 'F' : gradeFromScore(score);
+  const dropped = d.parcels.filter((p) => p).length;
+  return {
+    mode: 'drop',
+    title: 'Supply drop',
+    score,
+    grade,
+    headline: d.crashed ? 'DNF' : String(score),
+    subtitle: d.crashed ? d.crashReason : dropped < d.parcels.length ? `${dropped} of ${d.parcels.length} cabins supplied` : 'All cabins supplied',
+    success: !d.crashed,
+    metrics: [
+      ...d.parcels.map((p, i) => ({
+        label: `Cabin ${i + 1}`,
+        value: !p ? 'no parcel' : p.onWater ? 'in the water' : `${Math.round(p.dist)} m from the cross`,
+        score: scores[i] / 100,
+      })),
+      { label: 'Time', value: `${formatTime(d.seconds).replace(/\.\d+$/, '')} (par ${formatTime(d.par).replace(/\.\d+$/, '')})`, score: timeS / 100 },
     ],
   };
 }
