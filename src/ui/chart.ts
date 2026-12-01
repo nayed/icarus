@@ -33,6 +33,8 @@ export interface ModeMap {
    * sea level, and the strips in reach (indices into STRIPS)
    */
   reach?: { x: number; z: number; r: number; strips: readonly number[] };
+  /** the supply run: its cabins' crosses and passes (deg), the one being flown to, and where parcels came down */
+  drop?: { sites: readonly { x: number; z: number; heading: number }[]; next: number; down: readonly { x: number; z: number }[] };
 }
 
 /** Canvas position of the world point (x, z). */
@@ -207,6 +209,59 @@ export function drawSearch(c: CanvasRenderingContext2D, v: ChartView, s: NonNull
     c.fillStyle = ACC;
     c.fill();
     if (labels) label(c, 'FOUND', fx, fy - 18, 12, ACC);
+  }
+  c.restore();
+}
+
+/**
+ * The supply run: each cabin a small square, numbered (the ones supplied dim, the next in the accent with
+ * its run-in dashed up to it, 3 km into the wind), and a white dot where each parcel came down.
+ */
+export function drawDrop(c: CanvasRenderingContext2D, v: ChartView, d: NonNullable<ModeMap['drop']>, labels = false): void {
+  c.save();
+  const n = d.sites[d.next];
+  if (n) {
+    const [dx, dz] = headingDir(n.heading);
+    const [ax, ay] = toScreen(v, n.x - dx * 3000, n.z - dz * 3000);
+    const [bx, by] = toScreen(v, n.x, n.z);
+    c.beginPath();
+    c.moveTo(ax, ay);
+    c.lineTo(bx, by);
+    c.setLineDash([5, 5]);
+    c.strokeStyle = 'rgba(6,8,11,0.6)';
+    c.lineWidth = 3.5;
+    c.stroke();
+    c.strokeStyle = `rgba(${ACC_RGB},0.85)`;
+    c.lineWidth = 1.6;
+    c.stroke();
+    c.setLineDash([]);
+  }
+  d.sites.forEach((s, i) => {
+    const [x, y] = toScreen(v, s.x, s.z);
+    const col = i === d.next ? ACC : i < d.next ? 'rgba(236,232,224,0.45)' : 'rgba(236,232,224,0.92)';
+    c.fillStyle = 'rgba(6,8,11,0.8)';
+    c.fillRect(x - 6, y - 6, 12, 12);
+    c.fillStyle = col;
+    c.fillRect(x - 4, y - 4, 8, 8);
+    if (i === d.next) {
+      c.beginPath();
+      c.arc(x, y, 11, 0, Math.PI * 2);
+      c.strokeStyle = ACC;
+      c.lineWidth = 1.6;
+      c.stroke();
+    }
+    label(c, labels ? `CABIN ${i + 1}` : String(i + 1), x + 10, y - 10, labels ? 12 : 11, col, 'left');
+  });
+  for (const p of d.down) {
+    const [x, y] = toScreen(v, p.x, p.z);
+    c.beginPath();
+    c.arc(x, y, 3, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(6,8,11,0.8)';
+    c.fill();
+    c.beginPath();
+    c.arc(x, y, 1.8, 0, Math.PI * 2);
+    c.fillStyle = INK;
+    c.fill();
   }
   c.restore();
 }

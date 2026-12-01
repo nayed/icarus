@@ -5,7 +5,8 @@ import type { PilotInput } from '../sim/aircraft.ts';
 export type Action =
   | 'pitchDown' | 'pitchUp' | 'rollLeft' | 'rollRight' | 'yawLeft' | 'yawRight'
   | 'throttleUp' | 'throttleDown' | 'brake' | 'gear' | 'flapsDown' | 'flapsUp' | 'trimDown' | 'trimUp'
-  | 'camera' | 'camChase' | 'camCockpit' | 'camCinematic' | 'light' | 'pause' | 'help' | 'hud' | 'map' | 'fullscreen' | 'restart';
+  | 'camera' | 'camChase' | 'camCockpit' | 'camCinematic' | 'light' | 'pause' | 'help' | 'hud' | 'map' | 'fullscreen' | 'restart'
+  | 'drop';
 
 export const BINDINGS: Record<Action, string[]> = {
   pitchDown: ['KeyW', 'ArrowUp'],
@@ -17,6 +18,8 @@ export const BINDINGS: Record<Action, string[]> = {
   throttleUp: ['KeyR'],
   throttleDown: ['KeyF'],
   brake: ['Space'],
+  /** (the supply drop's parcel: in the air, while the brakes are on the ground) */
+  drop: ['Space'],
   gear: ['KeyG'],
   flapsDown: ['KeyX'],
   flapsUp: ['KeyZ'],

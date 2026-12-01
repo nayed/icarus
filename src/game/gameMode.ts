@@ -4,8 +4,9 @@
 import type { App } from '../app.ts';
 import type { ModeResult } from './grading.ts';
 import type { ModeMap } from '../ui/chart.ts';
+import type { Action } from '../input/controls.ts';
 
-export type ModeKind = 'free' | 'rings' | 'landing' | 'search' | 'glide' | 'attract';
+export type ModeKind = 'free' | 'rings' | 'landing' | 'search' | 'glide' | 'drop' | 'attract';
 
 export interface ModeHud {
   title: string;
@@ -14,6 +15,8 @@ export interface ModeHud {
   /** next target in view space terms: relative bearing (deg, + right), elevation (deg, + up), distance (m) */
   target?: { label: string; bearing: number; elevation: number; dist: number };
   landing?: { dist: number; glideDev: number; centreDev: number; targetKt: number };
+  /** a point on the ground to mark (the supply drop's aim in Arcade: where a parcel would come down) */
+  mark?: { x: number; y: number; z: number };
   prompt?: string;
   promptTone?: 'info' | 'warn' | 'good';
   /** what the maps show for this mode */
@@ -30,6 +33,8 @@ export abstract class GameMode {
   abstract begin(): void;
   simStep(_dt: number): void {}
   frame(_dt: number): void {}
+  /** A key action while flying (the modes that take one: the supply drop's Space). */
+  action(_a: Action): void {}
   abstract hud(): ModeHud;
   end(): void {}
   protected say(text: string, tone: 'info' | 'warn' | 'good' = 'info', seconds = 3): void {

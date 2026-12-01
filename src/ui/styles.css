@@ -361,7 +361,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px 
   .brand-sub { margin: 12px 0 22px; }
   .section { margin-bottom: 17px; }
   .card { padding: 11px 16px 11px 18px; }
-  /* five modes: titles two by two, the chosen one's line under them */
+  /* six modes: titles two by two, the chosen one's line under them */
   .cards { grid-template-columns: 1fr 1fr; }
   .card .d { display: none; }
   .mode-note { display: block; }
@@ -376,7 +376,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px 
   .menu-body { padding-bottom: 10px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent); }
   .section > .label { margin-bottom: 7px; }
   .card .d { display: none; }
-  /* (titles only, no line under them: five modes in three rows) */
+  /* (titles only, no line under them: six modes in three rows) */
   .mode-note { display: none; }
   .card { padding: 6px 14px 6px 16px; }
   .card .t { font-size: 19px; }

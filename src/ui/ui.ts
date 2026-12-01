@@ -28,6 +28,7 @@ const MODE_INFO: Record<MenuMode, { t: string; d: (p: Prefs) => string }> = {
     },
   },
   glide: { t: 'Engine out', d: () => 'The engine quits a few seconds in. Glide down to an airstrip, gear down, or to calm water, gear up.' },
+  drop: { t: 'Supply drop', d: () => 'Three cabins on the fjell, a parcel each. Come in low into the wind and drop it on the cross.' },
 };
 const MODEL_INFO: Record<FlightModel, string> = {
   arcade: 'Rate controls, protected stalls and speeds, forgiving touchdowns. Point and fly.',
@@ -47,6 +48,7 @@ const KEY_ROWS: [string, Action[]][] = [
   ['Rudder', ['yawLeft', 'yawRight']],
   ['Throttle', ['throttleUp', 'throttleDown']],
   ['Brakes', ['brake']],
+  ['Drop a parcel (in the air)', ['drop']],
   ['Flaps', ['flapsDown', 'flapsUp']],
   ['Gear', ['gear']],
   ['Trim', ['trimUp', 'trimDown']],
@@ -339,7 +341,7 @@ export class UI {
       ? `Ring run · ${courseDef(this.app.course).name}`
       : this.app.sessionKind === 'search'
         ? `Search · ${this.app.searchPlan?.def.name ?? ''}`
-        : this.app.sessionKind === 'glide' ? 'Engine out' : this.app.sessionKind === 'landing' ? 'Landing' : 'Free flight';
+        : this.app.sessionKind === 'glide' ? 'Engine out' : this.app.sessionKind === 'drop' ? 'Supply drop' : this.app.sessionKind === 'landing' ? 'Landing' : 'Free flight';
     (this.root.querySelector('[data-pause-sub]') as HTMLElement).textContent = `${title} · ${formatTime(this.app.simTime).replace(/\.\d+$/, '')} in the air`;
     void s;
     this.syncSliders();

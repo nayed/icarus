@@ -17,6 +17,7 @@ import { AIR_HOME } from '../world/airStart.ts';
 import { COURSES, type CourseId } from '../game/course.ts';
 import { FOUND, PATTERN, SEARCHES, type SearchId } from '../game/search.ts';
 import { BEST_GLIDE } from '../game/glide.ts';
+import { PASS } from '../game/drop.ts';
 
 export interface ParityStats {
   count: number;
@@ -56,7 +57,7 @@ export function installDebugHooks(app: App): void {
     setCameraMode(m: CameraMode) {
       app.setCameraMode(m);
     },
-    /** Game sessions: 'free' | 'rings' | 'landing' | 'search' | 'glide'. */
+    /** Game sessions: 'free' | 'rings' | 'landing' | 'search' | 'glide' | 'drop'. */
     session: {
       /**
        * `where` picks a free flight's start or a landing's strip: a strip (its id), a spot on the water
@@ -65,9 +66,9 @@ export function installDebugHooks(app: App): void {
        * repeatable screenshots and timings); without it, one at random. For a ring run it is the
        * circuit ('home': the fjord one; without it, the last one flown); for a search the search
        * ('home': Sjarken), with `seed` pinning where they are in it; for an engine-out flight `seed`
-       * pins where it starts.
+       * pins where it starts, and for a supply run its cabins.
        */
-      start(kind: 'free' | 'rings' | 'landing' | 'search' | 'glide', start: StartPoint = 'runway', model?: FlightModel, where?: StripDef['id'] | CourseId | SearchId | 'home' | { x: number; y?: number; z: number; heading: number }, seed?: number) {
+      start(kind: 'free' | 'rings' | 'landing' | 'search' | 'glide' | 'drop', start: StartPoint = 'runway', model?: FlightModel, where?: StripDef['id'] | CourseId | SearchId | 'home' | { x: number; y?: number; z: number; heading: number }, seed?: number) {
         if (model) {
           app.settings.model = model;
           app.applySettings();
@@ -163,6 +164,46 @@ export function installDebugHooks(app: App): void {
             app.inputOverride = inp;
           }
           pilot.update(app.ac, app.env, inp, SIM_DT);
+        };
+        app.onSimStep.push(hook);
+        return true;
+      },
+      /** The supply run: its start and cabins, and (during it) the next cabin, the parcels, and where they came down. */
+      dropRun: () => {
+        const r = app.dropRun;
+        if (!r) return null;
+        const m = app.sessionKind === 'drop' ? (app.session as unknown as { next: number; down: unknown[]; parcels: { p: { x: number; y: number; z: number; t: number; landed: boolean } }[] }) : null;
+        return {
+          start: { ...r.start },
+          sites: r.sites.map((s) => ({ ...s, cabin: { ...s.cabin } })),
+          next: m?.next ?? 0,
+          down: m ? [...m.down] : [],
+          parcels: m ? m.parcels.map(({ p }) => ({ x: p.x, y: p.y, z: p.z, t: p.t, landed: p.landed })) : [],
+        };
+      },
+      /**
+       * Fly the supply run with the autopilot (input override): to each cabin's run-in, down the pass,
+       * and the drop (the mode's own, as Space) when a parcel would come down on the cross; this session only.
+       */
+      autoDrop() {
+        const r = app.dropRun;
+        const session = app.session;
+        if (!r || app.sessionKind !== 'drop' || !session) return false;
+        const world = { meanWind: (x: number, y: number, z: number, o: THREE.Vector3) => app.env.meanWind(x, y, z, o), ground: (x: number, z: number) => terrainHeight(x, z, 6) };
+        const pilot = new scenarios.DropPilot(r.sites, PASS, world);
+        const inp = { ...app.controls.input };
+        app.inputOverride = inp;
+        const mode = session as unknown as { next: number };
+        const hook = () => {
+          if (app.session !== session) {
+            app.onSimStep = app.onSimStep.filter((f) => f !== hook);
+            return;
+          }
+          pilot.update(app.ac, app.env, inp, SIM_DT, () => {
+            const before = mode.next;
+            session.action('drop');
+            return mode.next > before;
+          });
         };
         app.onSimStep.push(hook);
         return true;

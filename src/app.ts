@@ -24,6 +24,7 @@ import { AIR_HOME, AIR_SPEED, pickAirStart, type AirStart } from './world/airSta
 import { createMode, type GameMode, type ModeKind } from './game/modes.ts';
 import { SEARCHES, planSearch, seededRandom, type SearchId, type SearchPlan } from './game/search.ts';
 import { pickGlideStart, type GlideStart } from './game/glide.ts';
+import { pickDropRun, type DropRun } from './game/drop.ts';
 import { Track } from './game/track.ts';
 import { COURSES, type CourseId } from './game/course.ts';
 import type { ModeResult } from './game/grading.ts';
@@ -115,6 +116,8 @@ export class App {
   searchPlan: SearchPlan | null = null;
   /** where the engine fails, and the landing it was placed for: a new one each time, a restart keeps it */
   glideStart: GlideStart | null = null;
+  /** the supply run's cabins and start: a new one each time, a restart keeps it */
+  dropRun: DropRun | null = null;
   /** the spot 'water' starts use (WATER_HOME until one is drawn): a new free flight draws one at random */
   waterStart: WaterStart | null = null;
   /** the same for 'air' starts (AIR_HOME until one is drawn) */
@@ -291,7 +294,7 @@ export class App {
    * spot, and `strip`, `water` or `air` chooses it. A ring run flies `course`, or the last one; a
    * search `search` (or the last one), with them somewhere new in it every time (`seed` pins where).
    * An engine-out flight starts somewhere new, well away from the last (`seed` pins it); a restart
-   * keeps it.
+   * keeps it. So does a supply run, its cabins drawn for the menu's wind.
    */
   startSession(kind: ModeKind, start: StartPoint = this.sessionStart, opts: { strip?: number; water?: WaterStart; air?: AirStart; course?: CourseId; search?: SearchId; seed?: number; again?: boolean } = {}): void {
     if (opts.course) this.course = opts.course;
@@ -301,6 +304,9 @@ export class App {
       // (somewhere else than last time in the same search, unless `seed` pins it)
       const last = opts.seed === undefined && this.searchPlan?.def.id === this.search ? this.searchPlan.spot : undefined;
       this.searchPlan = planSearch(this.search, { from: this.settings.windFrom, speed: this.settings.windSpeed }, rand, last);
+    }
+    if (kind === 'drop' && (!opts.again || !this.dropRun || opts.seed !== undefined)) {
+      this.dropRun = pickDropRun(this.settings.windFrom, this.settings.windSpeed, rand, opts.seed !== undefined ? undefined : this.dropRun?.sites[0]);
     }
     if (kind === 'glide' && (!opts.again || !this.glideStart || opts.seed !== undefined)) {
       this.glideStart = pickGlideStart(this.settings.windFrom, this.settings.windSpeed, this.env.baseWind, rand, opts.seed !== undefined ? undefined : this.glideStart ?? undefined);
@@ -408,6 +414,7 @@ export class App {
       return;
     }
     if (this.state !== 'flying') return;
+    this.session?.action(a);
     const label = (m: CameraMode) => ({ chase: 'Chase', cockpit: 'Cockpit', cinematic: 'Cinematic' })[m];
     if (a === 'camera') {
       this.freeCamera = false;

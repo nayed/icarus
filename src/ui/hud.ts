@@ -7,7 +7,7 @@ import type { ModeHud } from '../game/modes.ts';
 import { AIRCRAFT } from '../sim/config.ts';
 import type { WorldMap } from '../render/worldMap.ts';
 import { ACC, ACC_RGB, ALERT, ALERT_RGB, INK, MUTED, FAINT, PANEL, FONT } from './palette.ts';
-import { drawTerrain, drawStrips, drawGates, drawSearch, drawReach, drawAircraft, toScreen, label, type ChartView } from './chart.ts';
+import { drawTerrain, drawStrips, drawGates, drawSearch, drawReach, drawDrop, drawAircraft, toScreen, label, type ChartView } from './chart.ts';
 
 export interface HudInput {
   tel: Telemetry;
@@ -102,6 +102,7 @@ export class Hud {
     if (i.cameraMode === 'cockpit') this.horizon(i, cx, cy);
     this.flightPath(i);
     if (i.mode?.target) this.target(i);
+    if (i.mode?.mark) this.mark(i);
     if (!small) {
       this.speedTape(i, cx - spread, cy, tapeH);
       this.altTape(i, cx + spread, cy, tapeH);
@@ -587,6 +588,26 @@ export class Hud {
     void cy;
   }
 
+  /** A point on the ground marked (the supply drop's aim in Arcade): a ring there when in view. */
+  private mark(i: HudInput): void {
+    const m = i.mode!.mark!;
+    const s = this.project(new THREE.Vector3(m.x, m.y, m.z), i.camera);
+    if (s.behind || s.x < 0 || s.y < 0 || s.x > this.w || s.y > this.h) return;
+    const c = this.ctx;
+    c.beginPath();
+    c.arc(s.x, s.y, 9, 0, Math.PI * 2);
+    c.moveTo(s.x - 3, s.y);
+    c.lineTo(s.x + 3, s.y);
+    c.moveTo(s.x, s.y - 3);
+    c.lineTo(s.x, s.y + 3);
+    c.strokeStyle = ACC;
+    c.lineWidth = 2;
+    this.halo(true);
+    c.stroke();
+    this.halo(false);
+    this.text('DROP', s.x, s.y + 22, 11, ACC, 'center', 0.12);
+  }
+
   private target(i: HudInput): void {
     const t = i.mode!.target!;
     const hdg = ((i.tel.heading + t.bearing) * Math.PI) / 180;
@@ -754,6 +775,7 @@ export class Hud {
     if (mm?.gates && mm.gateStates) drawGates(c, view, mm.gates, mm.gateStates);
     if (mm?.search) drawSearch(c, view, mm.search);
     if (mm?.reach) drawReach(c, view, mm.reach.x, mm.reach.z, mm.reach.r);
+    if (mm?.drop) drawDrop(c, view, mm.drop);
     c.restore();
     c.strokeStyle = 'rgba(255,255,255,0.16)';
     c.lineWidth = 1;

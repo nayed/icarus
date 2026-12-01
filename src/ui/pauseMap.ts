@@ -4,7 +4,7 @@
 // from the aircraft to the point under the cursor, or else to the current goal.
 import type { App } from '../app.ts';
 import {
-  drawTerrain, drawStrips, drawGates, drawSearch, drawReach, drawAircraft, label, toScreen, toWorld, rangeAndBearing, scaleBarLength, type ChartView, type ModeMap,
+  drawTerrain, drawStrips, drawGates, drawSearch, drawReach, drawDrop, drawAircraft, label, toScreen, toWorld, rangeAndBearing, scaleBarLength, type ChartView, type ModeMap,
 } from './chart.ts';
 import { STRIPS, headingDir } from '../world/params.ts';
 import { ACC, ACC_RGB, INK, MUTED } from './palette.ts';
@@ -178,6 +178,7 @@ export class PauseMap {
     if (mm?.search) drawSearch(c, v, mm.search, true);
     const p = this.app.ac.pos;
     if (mm?.reach) drawReach(c, v, mm.reach.x, mm.reach.z, mm.reach.r, true);
+    if (mm?.drop) drawDrop(c, v, mm.drop, true);
     const [ax, ay] = toScreen(v, p.x, p.z);
     // a soft ring makes the aircraft easy to find on a wide chart
     c.beginPath();

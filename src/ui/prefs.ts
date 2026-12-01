@@ -7,7 +7,7 @@ import type { TimePreset } from '../world/celestial.ts';
 import type { CourseId } from '../game/course.ts';
 import type { SearchId } from '../game/search.ts';
 
-export type MenuMode = 'free' | 'rings' | 'landing' | 'search' | 'glide';
+export type MenuMode = 'free' | 'rings' | 'landing' | 'search' | 'glide' | 'drop';
 
 export interface Prefs {
   mode: MenuMode;
