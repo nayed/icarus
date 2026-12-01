@@ -1,12 +1,12 @@
 // Game modes end to end: ring run (clean on each circuit, the mail run with its landing, and corner-cutting), landing on the mountain strip (good and hard) and on
 // Hjelle, free-flight crash, free flight from a random airstrip, from a random spot on the water and from one in
-// the air, landings on a random strip, each search flown to the pickup, and engine-out glides.
-// node scripts/modes.mjs [--only=rings,landing,free,search,glide] [--model=…] [--q=…] [--t=…]
+// the air, landings on a random strip, each search flown to the pickup, engine-out glides, and a supply run.
+// node scripts/modes.mjs [--only=rings,landing,free,search,glide,drop] [--model=…] [--q=…] [--t=…]
 import { startServer, launch, waitFrames, shot, report } from './harness.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
-// --only=rings,landing,free,search,glide runs just those modes' checks (default: all)
-const ONLY = ['rings', 'landing', 'free', 'search', 'glide'];
+// --only=rings,landing,free,search,glide,drop runs just those modes' checks (default: all)
+const ONLY = ['rings', 'landing', 'free', 'search', 'glide', 'drop'];
 const only = args.only ? args.only.split(',') : ONLY;
 for (const o of only) if (!ONLY.includes(o)) throw new Error(`--only: no ${o} (${ONLY.join(', ')})`);
 const want = (mode) => only.includes(mode);
@@ -489,6 +489,51 @@ if (want('glide')) {
     const again = await page.evaluate(() => ({ state: window.__icarus.session.state(), s: window.__icarus.session.glideStart() }));
     check(again.state === 'flying' && again.s.x === gs.x && again.s.z === gs.z, `Retry keeps the start (${gs.x}, ${gs.z})`);
   }
+}
+
+if (want('drop')) {
+  // supply drop: the cabins and the HUD, Space refused far from a cabin, Arcade's mark where a parcel would
+  // come down, and the autopilot flying the run: each parcel near its cross; Retry keeps the run
+  const seed = 5;
+  console.log(`\n== supply drop (run ${seed}): three cabins, a parcel each, autopilot`);
+  await open('drop', `&seed=${seed}`);
+  const run = await page.evaluate(() => window.__icarus.session.dropRun());
+  hud = await page.evaluate(() => window.__icarus.session.hud());
+  check(hud?.title === 'Supply drop' && hud.target?.label === 'CABIN 1' && hud.map?.drop?.sites.length === 3 && run?.sites.length === 3, `cabin 1 ${(hud?.target?.dist / 1000).toFixed(1)} km off, three on the map: ${run?.sites.map((c) => `(${Math.round(c.x)}, ${Math.round(c.z)}) ${Math.round(c.y)} m`).join(', ')}`);
+  await page.keyboard.press('Space');
+  await waitFrames(page, 2);
+  hud = await page.evaluate(() => window.__icarus.session.hud());
+  check(hud.prompt?.startsWith('Too far') && hud.target?.label === 'CABIN 1', `Space far from the cabin: "${hud.prompt}"`);
+  // fly it: the autopilot, five seconds at a time (a frame between: the drawn ground follows)
+  const fly = async (until, limit = 1500) => {
+    for (let t = 0; t < limit; t += 5) {
+      const st = await page.evaluate(() => { window.__icarus.flight.advance(5); return { r: window.__icarus.session.result(), hud: window.__icarus.session.hud(), state: window.__icarus.flight.state() }; });
+      await waitFrames(page, 1);
+      if (await until(st)) return st;
+    }
+    return null;
+  };
+  await page.evaluate(() => window.__icarus.session.autoDrop());
+  // (the first parcel away: a few frames for its canopy to open, and a look)
+  const away = await fly(async (st) => st.hud?.target?.label === 'CABIN 2' || !!st.r);
+  if (away) {
+    await page.evaluate(() => window.__icarus.flight.advance(3));
+    await waitFrames(page, 8);
+    await shot(page, 'mode-drop-canopy');
+  }
+  check(!!away && !away.hud.mark, `parcel 1 away, on to cabin 2 (no aiming mark outside Arcade)`);
+  const end = await fly(async (st) => !!st.r);
+  r = end?.r;
+  check(r && r.success && r.title === 'Supply drop' && r.subtitle === 'All cabins supplied' && r.metrics.slice(0, 3).every((m) => m.score > 0.8), `done: ${r ? `${r.grade} ${r.headline} (${r.subtitle}) — ${metrics(r)}` : 'no result'}`);
+  await page.keyboard.press('Enter');
+  await waitFrames(page, 3);
+  const again = await page.evaluate(() => ({ state: window.__icarus.session.state(), run: window.__icarus.session.dropRun() }));
+  check(again.state === 'flying' && again.run.sites[0].x === run.sites[0].x && again.run.next === 0, `Retry keeps the cabins (${Math.round(run.sites[0].x)}, ${Math.round(run.sites[0].z)})`);
+  // Arcade: near the cabin, a mark where a parcel dropped now would come down
+  await page.evaluate((s) => window.__icarus.session.start('drop', 'runway', 'arcade', undefined, s), seed);
+  await page.evaluate(() => window.__icarus.session.autoDrop());
+  const near = await fly(async (st) => !!st.hud?.mark || !!st.r, 600);
+  check(!!near?.hud?.mark, `Arcade marks where a parcel would land: ${near?.hud?.mark ? `${Math.round(near.hud.target.dist)} m from cabin 1` : 'no mark'}`);
 }
 
 const ok = report(problems) && failures === 0;

@@ -139,7 +139,7 @@ for (const [w, h, tag] of [[1920, 1080, 'desktop'], [390, 844, 'phone']]) {
     await page.keyboard.press('KeyI');
     await sleep(500);
     let pn = await panel();
-    check(pn.state === 'paused' && pn.keys && !pn.map && pn.rows === 15, `I pauses on the controls (${pn.rows} rows)`);
+    check(pn.state === 'paused' && pn.keys && !pn.map && pn.rows === 16, `I pauses on the controls (${pn.rows} rows)`);
     await shot(page, `ui-${tag}-pause-controls`);
     await page.keyboard.press('KeyI');
     await sleep(400);
