@@ -6,6 +6,25 @@ import { planeShaderMaterial, forShader } from '../plane/material.ts';
 import { globals } from './globals.ts';
 import { terrainHeight } from '../world/terrain.ts';
 
+/**
+ * A cabin: red walls, a black roof, a window that glows at night (the white lights' channel) and a
+ * door on its +x side, standing at (x, y, z) turned `yaw` (radians, about +y).
+ */
+export function cabin(x: number, y: number, z: number, yaw: number): THREE.BufferGeometry {
+  const house: THREE.BufferGeometry[] = [
+    paint(box(6, 3.2, 4.5, 0, 1.6, 0), '#7a2b22', MAT.matte),
+    paint(new THREE.CylinderGeometry(0.01, 3.7, 1.8, 4, 1).rotateY(Math.PI / 4).scale(1.15, 1, 0.86).translate(0, 4.1, 0), '#1e1f22', MAT.matte),
+    paint(box(0.05, 0.9, 1.1, 3.02, 1.7, 0.8), '#ffffff', [0.5, 3]),
+    paint(box(0.05, 2.0, 0.95, 3.02, 1.0, -1.0), '#3b2a20', MAT.matte),
+    paint(box(5, 0.1, 3.4, -0.5, 0.05, 0), '#4b4b48', MAT.matte),
+  ];
+  for (const h of house) {
+    h.rotateY(yaw);
+    h.translate(x, y, z);
+  }
+  return merge(house);
+}
+
 const LIGHT_VERT = /* glsl */ `
 in vec3 aColor;
 uniform vec3 uCamPosF;
@@ -103,18 +122,7 @@ export class Strips {
         const [cx, cz] = at(-s.halfLength + 140, s.halfWidth + 45);
         const cy = terrainHeight(cx, cz);
         const yaw = Math.atan2(d[0], d[1]);
-        const house: THREE.BufferGeometry[] = [
-          paint(box(6, 3.2, 4.5, 0, 1.6, 0), '#7a2b22', MAT.matte),
-          paint(new THREE.CylinderGeometry(0.01, 3.7, 1.8, 4, 1).rotateY(Math.PI / 4).scale(1.15, 1, 0.86).translate(0, 4.1, 0), '#1e1f22', MAT.matte),
-          paint(box(0.05, 0.9, 1.1, 3.02, 1.7, 0.8), '#ffffff', [0.5, 3]),
-          paint(box(0.05, 2.0, 0.95, 3.02, 1.0, -1.0), '#3b2a20', MAT.matte),
-          paint(box(5, 0.1, 3.4, -0.5, 0.05, 0), '#4b4b48', MAT.matte),
-        ];
-        for (const h of house) {
-          h.rotateY(yaw);
-          h.translate(cx, cy, cz);
-        }
-        statics.push(...house);
+        statics.push(cabin(cx, cy, cz, yaw));
         // fuel drums
         for (let k = 0; k < 3; k++) statics.push(paint(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 10).translate(cx + 4 + k * 0.7, cy + 0.45, cz + 3), '#9a3b1c', MAT.paint));
       }

@@ -179,7 +179,7 @@ function shared(key: string, make: () => THREE.ShaderMaterial): THREE.ShaderMate
  * pass marches each pixel's ray only up to the scene's depth, and without it would draw clouds far
  * behind a signal over it.
  */
-class Puffs {
+export class Puffs {
   readonly mesh: THREE.Mesh;
   private readonly depth: THREE.Mesh;
   count = 0;
@@ -269,8 +269,8 @@ interface Puff {
 }
 
 /** orange smoke, fresh and thinned out; a flare's gray trail */
-const ORANGE = [1, 0.3, 0.03] as const;
-const PALE = [0.95, 0.56, 0.36] as const;
+export const ORANGE = [1, 0.3, 0.03] as const;
+export const PALE = [0.95, 0.56, 0.36] as const;
 const TRAIL = [0.85, 0.8, 0.78] as const;
 
 /** A smoke canister burns this long (s), a flare this long. */
