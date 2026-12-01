@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { canopyOpen, dropParcel, predictLanding, stepParcel, PARCEL } from '../src/sim/parcel.ts';
-import { makeRig, SIM_DT } from '../src/sim/scenarios.ts';
+import { dropRun, makeRig, SIM_DT } from '../src/sim/scenarios.ts';
+import type { FlightModel } from '../src/sim/aircraft.ts';
 import { terrainHeight } from '../src/world/terrain.ts';
 import { STRIPS, headingDir } from '../src/world/params.ts';
-import { CABIN_OFF, PASS, passIn, pickDropRun } from '../src/game/drop.ts';
+import { CABIN_OFF, PASS, drift, passBack, pickDropRun } from '../src/game/drop.ts';
 import { seededRandom } from '../src/game/search.ts';
 import { forestAt } from '../src/world/forest.ts';
 import { MAX_AIR_Y } from '../src/world/airStart.ts';
+import { gradeDrop, parcelScore } from '../src/game/grading.ts';
 
 // open sea west of the coast, 120 m up
 const AT = { x: -14000, y: 120, z: 0 };
@@ -73,8 +75,15 @@ describe('supply parcel', () => {
 describe('supply runs', () => {
   const angle = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
   const h8 = (x: number, z: number) => terrainHeight(x, z, 8);
-  describe.each([0, 40, 130, 220, 300])('in a wind from %i°', (from) => {
-    const runs = Array.from({ length: 10 }, (_, i) => pickDropRun(from, seededRandom(70 + i)));
+  describe.each([
+    [0, 6],
+    [40, 4],
+    [130, 7],
+    [220, 10],
+    [300, 2],
+    [200, 15],
+  ])('in a wind from %i° at %i m/s', (from, speed) => {
+    const runs = Array.from({ length: 10 }, (_, i) => pickDropRun(from, speed, seededRandom(70 + i)));
     it('have three cabins on dry, flat open ground, away from the strips and under the clouds', () => {
       for (const [i, r] of runs.entries()) {
         for (const s of r.sites) {
@@ -88,14 +97,17 @@ describe('supply runs', () => {
         }
       }
     });
-    it('pass each one into the wind (within 70°) on a line clear of the ground', () => {
+    it('pass each one into the wind (within 70°), clear of the ground as far either side as the wind drifts a parcel', () => {
       for (const [i, r] of runs.entries()) {
         for (const s of r.sites) {
           const at = `seed ${70 + i}: ${JSON.stringify(s)}`;
           expect(angle(s.heading, from), at).toBeLessThanOrEqual(70);
           const [dx, dz] = headingDir(s.heading);
+          const side = drift(speed, s.heading - from);
           for (let a = -PASS.before; a <= PASS.after; a += 50) {
-            expect(Math.max(0, terrainHeight(s.x + dx * a, s.z + dz * a, 7)), `${at} ${a} m`).toBeLessThan(s.y + PASS.height - 50);
+            for (const b of [-side, 0, side]) {
+              expect(Math.max(0, terrainHeight(s.x + dx * a - dz * b, s.z + dz * a + dx * b, 7)), `${at} ${a} m, ${b.toFixed(0)} m aside`).toBeLessThan(s.y + PASS.height - 50);
+            }
           }
         }
       }
@@ -110,7 +122,7 @@ describe('supply runs', () => {
           expect(d, at).toBeLessThan(7100);
         }
         expect(Math.hypot(c.x - a.x, c.z - a.z), at).toBeGreaterThan(2900);
-        const pin = passIn(a);
+        const pin = passBack(a);
         const d = Math.hypot(pin.x - r.start.x, pin.z - r.start.z);
         expect(d, at).toBeGreaterThan(3400);
         expect(d, at).toBeLessThan(5600);
@@ -128,13 +140,68 @@ describe('supply runs', () => {
     });
   });
   it('repeat with a seed, and keep a new run 5 km from the last', () => {
-    expect(pickDropRun(40, seededRandom(3))).toEqual(pickDropRun(40, seededRandom(3)));
+    expect(pickDropRun(40, 4, seededRandom(3))).toEqual(pickDropRun(40, 4, seededRandom(3)));
     const rand = seededRandom(9);
-    let last = pickDropRun(40, rand);
+    let last = pickDropRun(40, 4, rand);
     for (let i = 0; i < 8; i++) {
-      const next = pickDropRun(40, rand, last.sites[0]);
+      const next = pickDropRun(40, 4, rand, last.sites[0]);
       expect(Math.hypot(next.sites[0].x - last.sites[0].x, next.sites[0].z - last.sites[0].z)).toBeGreaterThan(5000);
       last = next;
     }
+  });
+});
+
+describe('supply run grade', () => {
+  const good = { parcels: [{ dist: 3, onWater: false }, { dist: 8, onWater: false }, { dist: 12, onWater: false }], seconds: 700, par: 800, crashed: false, crashReason: '' };
+  it('rewards parcels near their crosses, inside par', () => {
+    const r = gradeDrop(good);
+    expect(['S', 'A']).toContain(r.grade);
+    expect(r.success).toBe(true);
+    expect(r.subtitle).toBe('All cabins supplied');
+    expect(r.metrics[0].value).toBe('3 m from the cross');
+    expect(r.metrics[3].label).toBe('Time');
+  });
+  it('costs a parcel far off, in the water or never dropped, and time past par', () => {
+    const base = gradeDrop(good).score;
+    expect(gradeDrop({ ...good, parcels: [good.parcels[0], good.parcels[1], { dist: 80, onWater: false }] }).score).toBeLessThan(base - 15);
+    expect(gradeDrop({ ...good, parcels: [good.parcels[0], good.parcels[1], { dist: 3, onWater: true }] }).score).toBeLessThan(base - 20);
+    const two = gradeDrop({ ...good, parcels: [good.parcels[0], good.parcels[1], null] });
+    expect(two.score).toBeLessThan(base - 20);
+    expect([two.subtitle, two.metrics[2].value]).toEqual(['2 of 3 cabins supplied', 'no parcel']);
+    expect(gradeDrop({ ...good, seconds: 1400 }).score).toBeLessThan(base);
+  });
+  it('fails a crash', () => {
+    const r = gradeDrop({ ...good, crashed: true, crashReason: 'hull impact on land' });
+    expect([r.grade, r.headline, r.success, r.subtitle]).toEqual(['F', 'DNF', false, 'hull impact on land']);
+  });
+  it('scores a parcel by its distance: full marks within 5 m, nothing past 150 m or in the water', () => {
+    expect(parcelScore({ dist: 4, onWater: false })).toBe(100);
+    expect(parcelScore({ dist: 15, onWater: false })).toBe(85);
+    expect(parcelScore({ dist: 200, onWater: false })).toBe(0);
+    expect(parcelScore({ dist: 1, onWater: true })).toBe(0);
+    expect(parcelScore(null)).toBe(0);
+  });
+});
+
+describe('supply runs flown by the autopilot', () => {
+  // (each model the whole run in the default wind; one cabin in stronger winds, where the passes are flown
+  // that far upwind that the parcel drifts onto the cross)
+  it.each([
+    ['arcade', 40, 4, 2, 3],
+    ['assisted', 40, 4, 2, 3],
+    ['simulation', 40, 4, 2, 3],
+    ['assisted', 220, 10, 4, 1],
+    ['simulation', 200, 15, 1, 1],
+  ] as [FlightModel, number, number, number, number][])('%s, wind from %i° at %i m/s, run %i, %i cabins: each parcel within 10 m of its cross', (model, from, speed, seed, n) => {
+    const run = pickDropRun(from, speed, seededRandom(seed));
+    const r = dropRun(model, run.start, run.sites.slice(0, n), PASS, { from, speed });
+    const at = JSON.stringify({ run, r });
+    expect(r.crashed, at).toBe(false);
+    expect(r.parcels.length, at).toBe(n);
+    for (const p of r.parcels) {
+      expect(p.onWater, at).toBe(false);
+      expect(p.dist, at).toBeLessThan(10);
+    }
+    expect(r.minAgl, at).toBeGreaterThan(30);
   });
 });

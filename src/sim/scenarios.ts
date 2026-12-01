@@ -9,6 +9,7 @@ import { drawnHeight } from '../world/clipmap.ts';
 import { terrainHeight } from '../world/terrain.ts';
 import { WATER_HOME } from '../world/waterStart.ts';
 import { AIR_SPEED } from '../world/airStart.ts';
+import { dropParcel, predictLanding, stepParcel, type Parcel, type ParcelWorld } from './parcel.ts';
 
 export const SIM_DT = 1 / 120;
 const clamp = THREE.MathUtils.clamp;
@@ -1208,4 +1209,244 @@ export function glideRun(model: FlightModel, start: { x: number; y: number; z: n
   }
   const p = r.ac.pos;
   return { touchdown: pilot.touchdown, crashed: r.ac.crashed, crashReason: r.ac.crashReason, stopped: still > 1.5, onRunway: r.env.onRunway(p.x, p.z), afloat: r.ac.keelInWater > 0 && r.ac.keelOnGround === 0, minAgl, seconds: i * SIM_DT };
+}
+
+/** A cabin to drop to: the cross aimed at (ground height y), and the pass over it (deg). */
+export interface DropTarget {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+}
+
+/**
+ * How a supply pass is flown: this high over the cross (m), from `before` short of it to `after` past
+ * it, lined up on from `lineup` further out.
+ */
+export interface PassShape {
+  height: number;
+  before: number;
+  after: number;
+  lineup: number;
+}
+
+/** The heading that flies a circle of radius `r` around (cx, cz), turning right, crabbed into `wind`. */
+function circleSteer(ac: Aircraft, cx: number, cz: number, r: number, wind: { x: number; z: number }): number {
+  const dx = ac.pos.x - cx;
+  const dz = ac.pos.z - cz;
+  const d = Math.hypot(dx, dz) || 1;
+  // (the tangent turning right, and in or out towards the circle: 1° for every 4 m off it)
+  const radial = (Math.atan2(dx, -dz) * 180) / Math.PI;
+  const track = radial + 90 + clamp((d - r) / 4, -50, 50);
+  const a = (track * Math.PI) / 180;
+  const across = wind.x * Math.cos(a) + wind.z * Math.sin(a);
+  const crab = (Math.asin(clamp(across / Math.max(ac.vel.length(), 20), -0.6, 0.6)) * 180) / Math.PI;
+  return (track - crab + 720) % 360;
+}
+
+/**
+ * the radius of the circles flown at either end of a pass (m): at 40 m/s and up to 35° of bank the
+ * aircraft turns that tight, a little wider downwind in a strong wind, inside the 600 m checked there
+ */
+const DROP_CIRCLE = 350;
+
+/**
+ * The autopilot on a supply run, keeping over ground the cabins were picked for: to where lining up
+ * for a cabin's pass begins (PassShape.lineup further out than its run-in), above the highest ground on
+ * the way; circling there down to the pass's height; along the line, down the pass at `speed` (m/s)
+ * PassShape.height above the cross, and the drop when the point a parcel dropped now would land
+ * (predictLanding, in the mean wind, onto the cross's height) reaches the cross, the pass flown that
+ * far upwind that the parcel drifts onto it, and only when settled on it. A pass flown through without
+ * a drop: back along its line at its height and round again. After a drop: circling where the pass
+ * ends, up above the way to the next. Used by the drop tests here and by the in-browser hook; `drop()`
+ * lets the parcel go (true when it did).
+ */
+export class DropPilot {
+  /** the cabin being flown to (index), and which part of the way */
+  next = 0;
+  phase: 'transit' | 'down' | 'line' | 'pass' | 'about' | 'back' | 'climb' | 'done' = 'transit';
+  private readonly ap = new Autopilot();
+  private readonly w = new THREE.Vector3();
+  private released = false;
+  /** the pass flown this far to the right of the cross's line (m), so the parcel drifts onto it */
+  private cut = 0;
+  private cruise = 0;
+  private cruiseAt = -1e9;
+  private predictAt = -1e9;
+  private readonly sites: readonly DropTarget[];
+  private readonly shape: PassShape;
+  private readonly world: ParcelWorld;
+  private readonly speed: number;
+
+  constructor(sites: readonly DropTarget[], shape: PassShape, world: ParcelWorld, speed = 40) {
+    this.sites = sites;
+    this.shape = shape;
+    this.world = world;
+    this.speed = speed;
+  }
+
+  /** The pass over `s`: where lining up begins, its run-in, the cross and its end, all at its height. */
+  private line(s: DropTarget): { back: RingGate; pin: RingGate; cross: RingGate; out: RingGate } {
+    const [dx, dz] = headingDir(s.heading);
+    const y = s.y + this.shape.height;
+    const at = (a: number): RingGate => ({ x: s.x + dx * a, y, z: s.z + dz * a, nx: dx, nz: dz, radius: 30 });
+    return { back: at(-this.shape.before - this.shape.lineup), pin: at(-this.shape.before), cross: at(0), out: at(this.shape.after) };
+  }
+
+  /** 150 m above the highest ground within 300 m of the straight way to `goal`, and no lower than the pass. */
+  private cruiseTo(ac: Aircraft, goal: { x: number; z: number }): number {
+    let top = 0;
+    const l = Math.max(Math.hypot(goal.x - ac.pos.x, goal.z - ac.pos.z), 1);
+    for (let d = 0; d <= l; d += 100) {
+      const k = d / l;
+      for (const b of [-300, 0, 300]) {
+        const x = ac.pos.x + (goal.x - ac.pos.x) * k - ((goal.z - ac.pos.z) / l) * b;
+        const z = ac.pos.z + (goal.z - ac.pos.z) * k + ((goal.x - ac.pos.x) / l) * b;
+        top = Math.max(top, terrainHeight(x, z, 6));
+      }
+    }
+    return Math.max(this.line(this.sites[this.next]).pin.y, top + 150);
+  }
+
+  update(ac: Aircraft, env: WorldEnv, inp: PilotInput, dt: number, drop: () => boolean): void {
+    const t = ac.telemetry(env);
+    inp.flapNotch = 0;
+    inp.gearDown = false;
+    if (this.phase === 'done') {
+      // (all dropped: climbing away while the last one comes down)
+      this.ap.update(ac, { heading: ac.heading, altitude: ac.pos.y + 100, speed: AIR_SPEED }, t.ias, dt, inp);
+      return;
+    }
+    const s = this.sites[this.next];
+    const { back, pin, cross, out } = this.line(s);
+    const w = env.wind(ac.pos.x, ac.pos.y, ac.pos.z, ac.time, this.w);
+    const hdgOff = Math.abs(((((ac.heading - s.heading) % 360) + 540) % 360) - 180);
+    if (this.phase === 'climb') {
+      // circling where the last pass ended, up above the way to this cabin (its site has room for it),
+      // the way looked at again from wherever on the circle it is, keeping the highest
+      const prev = this.line(this.sites[this.next - 1]).out;
+      if (ac.time - this.cruiseAt > 0.5) {
+        this.cruiseAt = ac.time;
+        this.cruise = Math.max(this.cruise, this.cruiseTo(ac, back));
+      }
+      this.ap.update(ac, { heading: circleSteer(ac, prev.x, prev.z, DROP_CIRCLE, w), altitude: this.cruise + 20, speed: this.speed, maxBank: 35 }, t.ias, dt, inp);
+      if (ac.pos.y > this.cruise - 20) this.phase = 'transit';
+      return;
+    }
+    if (this.phase === 'transit') {
+      // straight for where lining up begins (crabbed into the wind), above the highest ground on the way
+      if (ac.time - this.cruiseAt > 0.5) {
+        this.cruiseAt = ac.time;
+        this.cruise = this.cruiseTo(ac, back);
+      }
+      const dist = Math.hypot(back.x - ac.pos.x, back.z - ac.pos.z) || 1;
+      const st = ringSteer(ac, ac.pos, { ...back, nx: (back.x - ac.pos.x) / dist, nz: (back.z - ac.pos.z) / dist }, 0, w);
+      this.ap.update(ac, { heading: st.heading, altitude: this.cruise, speed: AIR_SPEED, maxBank: 30 }, t.ias, dt, inp);
+      if (dist < DROP_CIRCLE + 100) this.phase = 'down';
+      return;
+    }
+    if (this.phase === 'down') {
+      // circling there down to the pass's height; out of the circle when headed along the pass
+      this.ap.update(ac, { heading: circleSteer(ac, back.x, back.z, DROP_CIRCLE, w), altitude: pin.y, speed: this.speed, maxBank: 35 }, t.ias, dt, inp);
+      if (Math.abs(ac.pos.y - pin.y) < 25 && hdgOff < 25) this.phase = 'line';
+      return;
+    }
+    if (this.phase === 'line') {
+      // onto the line from where lining up began, to the run-in
+      const st = ringSteer(ac, back, pin, 0, w);
+      this.ap.update(ac, { heading: st.heading, altitude: pin.y, speed: this.speed, maxBank: 25 }, t.ias, dt, inp);
+      const ahead = (pin.x - ac.pos.x) * pin.nx + (pin.z - ac.pos.z) * pin.nz;
+      if (ahead < 0) {
+        this.phase = 'pass';
+        this.released = false;
+        this.cut = 0;
+      }
+      return;
+    }
+    if (this.phase === 'about') {
+      // circling where the pass ends until headed back along it (the site has room to circle there)
+      this.ap.update(ac, { heading: circleSteer(ac, out.x, out.z, DROP_CIRCLE, w), altitude: pin.y, speed: this.speed, maxBank: 35 }, t.ias, dt, inp);
+      if (hdgOff > 155) this.phase = 'back';
+      return;
+    }
+    if (this.phase === 'back') {
+      // back along the pass's line, the other way, at its height, to circle where lining up begins
+      const rev = { ...back, nx: -back.nx, nz: -back.nz };
+      const st = ringSteer(ac, out, rev, 0, w);
+      this.ap.update(ac, { heading: st.heading, altitude: pin.y, speed: AIR_SPEED, maxBank: 25 }, t.ias, dt, inp);
+      if (Math.hypot(back.x - ac.pos.x, back.z - ac.pos.z) < DROP_CIRCLE + 100) this.phase = 'down';
+      return;
+    }
+    // the pass: down the line to the cross, at its height, the line moved sideways until the point a
+    // parcel would land is on the cross's line (the wind across the pass drifts it)
+    const st = ringSteer(ac, pin, cross, this.cut, w);
+    this.ap.update(ac, { heading: st.heading, altitude: cross.y, speed: this.speed, maxBank: 20 }, t.ias, dt, inp);
+    const past = (ac.pos.x - s.x) * cross.nx + (ac.pos.z - s.z) * cross.nz;
+    if (!this.released && ac.time - this.predictAt > 0.1) {
+      this.predictAt = ac.time;
+      // (onto level ground at the cross's height, where it is meant to come down: the drift of the
+      // moment over the real ground swings with the ground under wherever it would land)
+      const p = predictLanding(ac.pos, ac.vel, { meanWind: this.world.meanWind, ground: () => s.y });
+      // (the drift: where it would land, sideways, against where the aircraft is; flown that far upwind of the line)
+      const drift = (p.x - ac.pos.x) * -cross.nz + (p.z - ac.pos.z) * cross.nx;
+      this.cut += (clamp(-drift, -300, 300) - this.cut) * 0.2;
+      // (along the pass, the predicted point at the cross: let go, if settled on the pass, at its height,
+      // wings level and on the line; otherwise round again)
+      const e = (p.x - s.x) * cross.nx + (p.z - s.z) * cross.nz;
+      const lateral = (p.x - s.x) * -cross.nz + (p.z - s.z) * cross.nx;
+      const settled = Math.abs(ac.pos.y - cross.y) < 25 && Math.abs(t.bank) < 10 && Math.abs(lateral) < 15;
+      if (e >= 0 && e < 8 && settled && drop()) this.released = true;
+    }
+    if (past > this.shape.after - DROP_CIRCLE) {
+      if (!this.released) {
+        // (through without a drop: about, back along the line and round again)
+        this.phase = 'about';
+        return;
+      }
+      this.next++;
+      if (this.next >= this.sites.length) {
+        this.phase = 'done';
+        return;
+      }
+      // (on to the next cabin: first circling up above the way there)
+      this.phase = 'climb';
+      this.cruise = this.cruiseTo(ac, this.line(this.sites[this.next]).back);
+      this.cruiseAt = ac.time;
+    }
+  }
+}
+
+/**
+ * A supply run flown by DropPilot from `start` (in the air at AIR_SPEED, as the mode places it), over
+ * `sites` in turn, the parcels falling in the world's wind: where each came down (its distance from its
+ * cross, and whether in the water), until the last is down (or a crash, or `limit` seconds).
+ */
+export function dropRun(model: FlightModel, start: { x: number; y: number; z: number; heading: number }, sites: readonly DropTarget[], shape: PassShape, wind: { from: number; speed: number }, gust = 0, limit = 1200): { parcels: { dist: number; onWater: boolean }[]; crashed: boolean; crashReason: string; seconds: number; minAgl: number } {
+  const r = makeRig(model);
+  r.env.gustiness = gust;
+  r.env.setWind(wind.from, wind.speed);
+  placeInAir(r.ac, r.env, start, AIR_SPEED);
+  r.ac.configure(false, 0);
+  Object.assign(r.inp, { throttle: 0.62, gearDown: false, flapNotch: 0 });
+  const world: ParcelWorld = { meanWind: (x, y, z, o) => r.env.meanWind(x, y, z, o), ground: (x, z) => terrainHeight(x, z, 6) };
+  const falling: { p: Parcel; site: DropTarget }[] = [];
+  const parcels: { dist: number; onWater: boolean }[] = [];
+  const pilot = new DropPilot(sites, shape, world);
+  let minAgl = Infinity;
+  const n = Math.round(limit / SIM_DT);
+  let i = 0;
+  for (; i < n && !r.ac.crashed && parcels.length < sites.length; i++) {
+    r.env.follow(r.ac.pos.x, r.ac.pos.z);
+    const now = i * SIM_DT;
+    pilot.update(r.ac, r.env, r.inp, SIM_DT, () => {
+      falling.push({ p: dropParcel(r.ac.pos, r.ac.vel), site: sites[pilot.next] });
+      return true;
+    });
+    r.ac.step(SIM_DT, r.inp, r.env);
+    minAgl = Math.min(minAgl, r.ac.telemetry(r.env).agl);
+    for (const f of falling) {
+      if (stepParcel(f.p, SIM_DT, r.env, now)) parcels.push({ dist: Math.hypot(f.p.x - f.site.x, f.p.z - f.site.z), onWater: f.p.onWater });
+    }
+  }
+  return { parcels, crashed: r.ac.crashed, crashReason: r.ac.crashReason, seconds: i * SIM_DT, minAgl };
 }
