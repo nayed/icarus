@@ -334,7 +334,7 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     they are, once found), a 5 km grid, a scale bar and the track flown this session
     (`src/game/track.ts`: a point every 25 m, the last 100 km). Above it, the distance and bearing from
     the aircraft to the point under the cursor, or else to the next gate, the landing strip, the search
-    area or the found, or the nearest strip. Beside the settings on wide screens, below them under 900 px.
+    area or the found, the cabin a parcel goes to next, or the nearest strip. Beside the settings on wide screens, below them under 900 px.
     It shares that panel with the list of keys: Map and Controls tabs; P opens on the map, I on the keys.
 
 ## Verification (this machine: Intel Lunar Lake iGPU, Linux, headless Chromium through ANGLE/EGL)
@@ -443,7 +443,8 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   shoreline texels); the HUD map's pixels agree with the terrain around the aircraft at headings 60°, 95°
   and 253° (100%). Baking adds at most about 1 ms of GPU time per frame (within the benchmark's noise)
   for about 40 frames; drawing the map adds 0.1–0.2 ms to the main thread. The pause chart opens on the
-  aircraft, its readouts match the expected distance and bearing, scrolling zooms about the cursor (the
+  aircraft, its readouts match the expected distance and bearing (the next gate, the strip to land
+  on, the next cabin in a supply drop), scrolling zooms about the cursor (the
   point under it stays within 0.01 m), dragging follows the pointer to the pixel, and it sits beside the
   settings at 1600×900 and 1280×720 and below them at 860×900.
 - Console: no errors, shader or GL errors, page errors or failed requests in any of the runs above.

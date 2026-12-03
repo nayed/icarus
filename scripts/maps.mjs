@@ -337,6 +337,17 @@ for (const [w, h] of [[1600, 900], [1280, 720], [860, 900]]) {
   s = await chart(page);
   check(/^Hestskar mountain strip · 4\.\d km · 060°$/.test(s.readout), `landing on the mountain strip: "${s.readout}"`);
   await shot(page, 'maps-pause-landing');
+  // supply drop: the cabin a parcel goes to next, not the nearest strip
+  await page.keyboard.press('KeyP');
+  await ev(() => window.__icarus.session.start('drop', undefined, undefined, undefined, 5));
+  await waitFrames(page, 20);
+  await page.keyboard.press('KeyP');
+  await page.waitForTimeout(600);
+  s = await chart(page);
+  const cabin = await ev(() => { const r = window.__icarus.session.dropRun(); const p = window.app.ac.pos; return Math.hypot(r.sites[0].x - p.x, r.sites[0].z - p.z); });
+  const cabinKm = s.readout.match(/^Cabin 1 · ([\d.]+) km · \d{3}°$/);
+  check(!!cabinKm && Math.abs(Number(cabinKm[1]) * 1000 - cabin) < 100, `supply drop: "${s.readout}" (cabin 1 ${(cabin / 1000).toFixed(1)} km off)`);
+  await shot(page, 'maps-pause-drop');
   await browser.close();
 }
 

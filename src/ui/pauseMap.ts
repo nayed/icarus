@@ -192,13 +192,20 @@ export class PauseMap {
     this.readout.textContent = this.hover ? `${rangeAndBearing(p.x, p.z, this.hover[0], this.hover[1])} from the aircraft` : this.goal();
   }
 
-  /** The current goal from the aircraft: the next gate, the strip to land on, the search area or the found, or the nearest strip. */
+  /**
+   * The current goal from the aircraft: the next gate, the strip to land on, the search area or the
+   * found, the cabin a parcel goes to next, or the nearest strip.
+   */
   private goal(): string {
     const p = this.app.ac.pos;
     const mm = this.app.session?.hud().map;
     if (mm?.gates && mm.gateStates) {
       const k = mm.gateStates.indexOf(1);
       if (k >= 0) return `Gate ${k + 1} · ${rangeAndBearing(p.x, p.z, mm.gates[k].x, mm.gates[k].z)}`;
+    }
+    if (mm?.drop) {
+      const c = mm.drop.sites[mm.drop.next];
+      return c ? `Cabin ${mm.drop.next + 1} · ${rangeAndBearing(p.x, p.z, c.x, c.z)}` : 'All parcels dropped';
     }
     if (mm?.search) {
       const { area, found } = mm.search;
