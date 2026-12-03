@@ -87,6 +87,8 @@ and its instrument panel, even the engine sound. There are no models, textures o
 
 ![A search at night: the hikers' flare goes up over the coast as the plane comes in](docs/screenshots/search.jpg)
 
+![A supply drop: turning onto the run-in to a cabin on the fjell, its smoke showing the wind](docs/screenshots/supply-drop.jpg)
+
 ![The results card after landing on the mountain strip](docs/screenshots/results.jpg)
 
 ## Controls

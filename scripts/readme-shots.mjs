@@ -158,6 +158,32 @@ await ev(() => window.__icarus.setFixedDt(1 / 60));
 await page.waitForTimeout(1800);
 await save('results');
 
+// supply drop: a run pinned by its seed, the autopilot on the run-in to the first cabin; shoot from the
+// left rear with the cabin, its cross and the smoke in the wind ahead
+await ev(() => {
+  const api = window.__icarus;
+  api.setTime(15.5);
+  api.session.start('drop', undefined, undefined, undefined, 5);
+  api.setCameraMode('chase');
+  window.app.hudVisible = true;
+  api.session.autoDrop();
+  api.setFixedDt(1 / 12);
+});
+for (let k = 0; k < 20000; k++) {
+  await waitFrames(page, 1);
+  const d = await ev(() => window.__icarus.session.hud()?.target?.dist ?? 1e9);
+  if (d < 930) await ev(() => window.__icarus.setFixedDt(1 / 60));
+  if (d < 330) break;
+}
+await ev(() => {
+  const rig = window.app.rig;
+  rig.lookYaw = 0;
+  rig.lookPitch = 0;
+  rig.lookHold = 0;
+});
+await orbit(-220, -140);
+await save('supply-drop');
+
 // search: Teltet at night (where they are pinned by the seed), the autopilot coming in; shoot as the
 // hikers' flare climbs (last: a search sets its own time and wind)
 await ev(() => {
