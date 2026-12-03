@@ -102,6 +102,8 @@ interface Shown {
   group: THREE.Group;
   bundle: THREE.Mesh;
   canopy: THREE.Mesh;
+  /** down, and laid out on the ground (once: it stays as it fell) */
+  laid: boolean;
 }
 
 export class DropScene {
@@ -189,13 +191,16 @@ export class DropScene {
         }
         group.add(b, c);
         this.group.add(group);
-        s = { group, bundle: b, canopy: c };
+        s = { group, bundle: b, canopy: c, laid: false };
         this.shown.set(p, s);
       }
       s.group.position.set(p.x, p.y + 0.28, p.z);
       const open = canopyOpen(p);
       if (p.landed) {
-        // down: the bundle sits, the canopy lies collapsed flat on the ground downwind of it
+        // down: the bundle sits, the canopy lies collapsed flat on the ground downwind of it as the
+        // wind was when it came down (laid once: the gusts after do not move it)
+        if (s.laid) continue;
+        s.laid = true;
         s.bundle.quaternion.identity();
         const wl = Math.hypot(wind.x, wind.z) || 1;
         s.canopy.quaternion.identity();
