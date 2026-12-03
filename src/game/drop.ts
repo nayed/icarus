@@ -5,7 +5,7 @@
 // and with a run-in into the wind (within 70°) clear of the ground for the pass, from PASS.before (and
 // PASS.lineup more to line up on it) short of it to PASS.after past it, and either side as far as the wind
 // drifts a parcel across it. The next cabin 3–7 km on, over ground low enough to fly between
-// them near the height of the passes; the start in the air a few kilometres short of the first run-in,
+// them near the height of the passes; the start in the air a few kilometers short of the first run-in,
 // heading for it. Checked on the CPU terrain.
 import { terrainHeight } from '../world/terrain.ts';
 import { forestAt } from '../world/forest.ts';
@@ -183,7 +183,7 @@ function highest(a: { x: number; z: number }, b: { x: number; z: number }, side:
   return top;
 }
 
-/** the scan for open ground: every this many metres over START_BOX (a site is then drawn within half of it) */
+/** the scan for open ground: every this many meters over START_BOX (a site is then drawn within half of it) */
 const SCAN = 150;
 let openSpots: { x: number; z: number }[] | null = null;
 /**

@@ -12,7 +12,7 @@ export const PARCEL = {
   /** the static line opens the canopy this long after the drop (s), over `opening` (s) */
   staticLine: 0.8,
   opening: 1.0,
-  /** drag per metre of the bundle alone (½ρ·Cd·A/m: a 20 kg box, half a metre a side), and under the
+  /** drag per meter of the bundle alone (½ρ·Cd·A/m: a 20 kg box, half a meter a side), and under the
    * open canopy (6 m/s down in still air: g / 6²) */
   boxDrag: 0.008,
   canopyDrag: G / 36,
