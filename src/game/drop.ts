@@ -56,6 +56,8 @@ export interface DropSite {
 export interface DropRun {
   start: { x: number; y: number; z: number; heading: number };
   sites: DropSite[];
+  /** the wind it was drawn for (deg, m/s): its passes are into it */
+  wind: { from: number; speed: number };
 }
 
 /** Where the pass over `s` begins: PASS.before short of the cross, PASS.height above it. */
@@ -250,7 +252,7 @@ function drawRun(windFrom: number, windSpeed: number, rand: () => number, avoid?
         if (!near(j, k)) continue;
         const third = site(k);
         if (!third || !apart(second, third) || Math.hypot(third.x - first.x, third.z - first.z) < APART[0] || !way(second, third)) continue;
-        return { start, sites: [first, second, third] };
+        return { start, sites: [first, second, third], wind: { from: windFrom, speed: windSpeed } };
       }
     }
   }

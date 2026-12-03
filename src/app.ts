@@ -116,7 +116,7 @@ export class App {
   searchPlan: SearchPlan | null = null;
   /** where the engine fails, and the landing it was placed for: a new one each time, a restart keeps it */
   glideStart: GlideStart | null = null;
-  /** the supply run's cabins and start: a new one each time, a restart keeps it */
+  /** the supply run's cabins and start: a new one each time, a restart keeps it (in the same wind) */
   dropRun: DropRun | null = null;
   /** the spot 'water' starts use (WATER_HOME until one is drawn): a new free flight draws one at random */
   waterStart: WaterStart | null = null;
@@ -294,7 +294,8 @@ export class App {
    * spot, and `strip`, `water` or `air` chooses it. A ring run flies `course`, or the last one; a
    * search `search` (or the last one), with them somewhere new in it every time (`seed` pins where).
    * An engine-out flight starts somewhere new, well away from the last (`seed` pins it); a restart
-   * keeps it. So does a supply run, its cabins drawn for the menu's wind.
+   * keeps it. So does a supply run, its cabins drawn for the menu's wind (new ones if the wind was
+   * changed since).
    */
   startSession(kind: ModeKind, start: StartPoint = this.sessionStart, opts: { strip?: number; water?: WaterStart; air?: AirStart; course?: CourseId; search?: SearchId; seed?: number; again?: boolean } = {}): void {
     if (opts.course) this.course = opts.course;
@@ -305,7 +306,9 @@ export class App {
       const last = opts.seed === undefined && this.searchPlan?.def.id === this.search ? this.searchPlan.spot : undefined;
       this.searchPlan = planSearch(this.search, { from: this.settings.windFrom, speed: this.settings.windSpeed }, rand, last);
     }
-    if (kind === 'drop' && (!opts.again || !this.dropRun || opts.seed !== undefined)) {
+    // (a restart keeps the run, unless the wind was changed since (the pause screen): its passes are into the old one)
+    const windMoved = (w: { from: number; speed: number }) => w.from !== this.settings.windFrom || w.speed !== this.settings.windSpeed;
+    if (kind === 'drop' && (!opts.again || !this.dropRun || opts.seed !== undefined || windMoved(this.dropRun.wind))) {
       this.dropRun = pickDropRun(this.settings.windFrom, this.settings.windSpeed, rand, opts.seed !== undefined ? undefined : this.dropRun?.sites[0]);
     }
     if (kind === 'glide' && (!opts.again || !this.glideStart || opts.seed !== undefined)) {

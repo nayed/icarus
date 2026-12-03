@@ -168,7 +168,7 @@ export function installDebugHooks(app: App): void {
         app.onSimStep.push(hook);
         return true;
       },
-      /** The supply run: its start and cabins, and (during it) the next cabin, the parcels, and where they came down. */
+      /** The supply run: its start, cabins and wind, and (during it) the next cabin, the parcels, and where they came down. */
       dropRun: () => {
         const r = app.dropRun;
         if (!r) return null;
@@ -176,6 +176,7 @@ export function installDebugHooks(app: App): void {
         return {
           start: { ...r.start },
           sites: r.sites.map((s) => ({ ...s, cabin: { ...s.cabin } })),
+          wind: { ...r.wind },
           next: m?.next ?? 0,
           down: m ? [...m.down] : [],
           parcels: m ? m.parcels.map(({ p }) => ({ x: p.x, y: p.y, z: p.z, t: p.t, landed: p.landed })) : [],

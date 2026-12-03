@@ -493,7 +493,8 @@ if (want('glide')) {
 
 if (want('drop')) {
   // supply drop: the cabins and the HUD, Space refused far from a cabin, Arcade's mark where a parcel would
-  // come down, and the autopilot flying the run: each parcel near its cross; Retry keeps the run
+  // come down, and the autopilot flying the run: each parcel near its cross; Retry keeps the run, but
+  // not after the wind changed
   const seed = 5;
   console.log(`\n== supply drop (run ${seed}): three cabins, a parcel each, autopilot`);
   await open('drop', `&seed=${seed}`);
@@ -529,6 +530,19 @@ if (want('drop')) {
   await waitFrames(page, 3);
   const again = await page.evaluate(() => ({ state: window.__icarus.session.state(), run: window.__icarus.session.dropRun() }));
   check(again.state === 'flying' && again.run.sites[0].x === run.sites[0].x && again.run.next === 0, `Retry keeps the cabins (${Math.round(run.sites[0].x)}, ${Math.round(run.sites[0].z)})`);
+  // the wind changed (as on the pause screen), Restart draws cabins for it; then back to the menu's
+  const turned = await page.evaluate(() => {
+    const app = window.app;
+    const was = { windFrom: app.settings.windFrom, windSpeed: app.settings.windSpeed };
+    Object.assign(app.settings, { windFrom: 220, windSpeed: 10 });
+    app.applySettings();
+    app.restartSession();
+    const r = window.__icarus.session.dropRun();
+    Object.assign(app.settings, was);
+    app.applySettings();
+    return r;
+  });
+  check(turned.wind.from === 220 && turned.wind.speed === 10 && turned.sites[0].x !== run.sites[0].x, `Restart after the wind changed: new cabins for it (${Math.round(turned.sites[0].x)}, ${Math.round(turned.sites[0].z)}, passes ${turned.sites.map((c) => Math.round(c.heading)).join('°, ')}°)`);
   // Arcade: near the cabin, a mark where a parcel dropped now would come down
   await page.evaluate((s) => window.__icarus.session.start('drop', 'runway', 'arcade', undefined, s), seed);
   await page.evaluate(() => window.__icarus.session.autoDrop());

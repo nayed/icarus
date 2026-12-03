@@ -221,7 +221,8 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
     strip or afloat (25 %); "Glided" is the way and the time from the engine stopping to the
     touchdown. It ends at rest, or after 15 minutes.
 - Supply drop (`src/game/dropMode.ts`): a parcel each for three cabins with no strip near them, drawn
-  anew every run (`src/game/drop.ts`; Restart keeps them), in the menu's wind. From a start in the air,
+  anew every run (`src/game/drop.ts`; Restart keeps them, unless the wind was changed on the pause
+  screen since: their passes are into the wind they were drawn for), in the menu's wind. From a start in the air,
   fly to each cabin, come in low along its run-in into the wind, and drop (Space, in the air, within
   1.5 km of the cabin) so the parcel comes down on the white cross beside it. It falls free for 0.8 s,
   the static line opens its canopy, and it sinks at 6 m/s, drifting with the wind (gusts and all:
@@ -430,10 +431,11 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   - supply drop, from a seeded run in the default wind: the HUD points to cabin 1 and the map shows the
     three; Space far from a cabin is refused; the autopilot flies the run (S, 100: the parcels 6, 3 and
     3 m from their crosses, 12:24 against a par of 15:00), with no aiming mark outside Arcade; Retry
-    keeps the cabins; in Arcade the mark shows near the first cabin. In a sweep of 6 runs in each of
-    four winds (2–15 m/s) with each model (`scripts/scratch`), the autopilot flew all 72 without a crash,
-    no lower than 50 m above the ground, and all 216 parcels came down within 11 m of their crosses
-    (within 10 m but for five at 15 m/s); runs take 12–21 minutes, longest into a strong wind
+    keeps the cabins, and Restart after the wind changed draws new ones for it; in Arcade the mark
+    shows near the first cabin. In a sweep of 6 runs in each of four winds (2–15 m/s) with each
+    model (`scripts/scratch`), the autopilot flew all 72 without a crash, no lower than 50 m above
+    the ground, and all 216 parcels came down within 11 m of their crosses (within 10 m but for five
+    at 15 m/s); runs take 12–21 minutes, longest into a strong wind
 - UI flow (menu → Enter → pause → slider → resume → results → menu, and I for the controls in the menu
   and in flight) at 1920×1080 and 390×844, with the circuits and searches panes (tiles, best runs,
   Back on a phone) and a search started from the menu in its own time and wind, the next flight back in
