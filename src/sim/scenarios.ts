@@ -1273,6 +1273,8 @@ export class DropPilot {
   private cruise = 0;
   private cruiseAt = -1e9;
   private predictAt = -1e9;
+  /** on the pass, how far past the cross a parcel dropped at the last look would land (m) */
+  private lastE = Infinity;
   private readonly sites: readonly DropTarget[];
   private readonly shape: PassShape;
   private readonly world: ParcelWorld;
@@ -1360,6 +1362,7 @@ export class DropPilot {
         this.phase = 'pass';
         this.released = false;
         this.cut = 0;
+        this.lastE = Infinity;
       }
       return;
     }
@@ -1382,22 +1385,29 @@ export class DropPilot {
     const st = ringSteer(ac, pin, cross, this.cut, w);
     this.ap.update(ac, { heading: st.heading, altitude: cross.y, speed: this.speed, maxBank: 20 }, t.ias, dt, inp);
     const past = (ac.pos.x - s.x) * cross.nx + (ac.pos.z - s.z) * cross.nz;
-    if (!this.released && ac.time - this.predictAt > 0.1) {
-      this.predictAt = ac.time;
+    // (ten times a second, and every step once the point a parcel would land is within 20 m short of
+    // the cross: it moves up the pass with the aircraft, and is let go as it reaches the cross, not up
+    // to a tenth of a second's way past it)
+    const steer = ac.time - this.predictAt > 0.1;
+    if (!this.released && (steer || (this.lastE > -20 && this.lastE < 3))) {
+      if (steer) this.predictAt = ac.time;
       // (onto level ground at the cross's height, where it is meant to come down: the drift of the
       // moment over the real ground swings with the ground under wherever it would land)
       const p = predictLanding(ac.pos, ac.vel, { meanWind: this.world.meanWind, ground: () => s.y });
       // (a fall that never came down in the prediction is nothing to go by)
       if (p.landed) {
-        // (the drift: where it would land, sideways, against where the aircraft is; flown that far upwind of the line)
-        const drift = (p.x - ac.pos.x) * -cross.nz + (p.z - ac.pos.z) * cross.nx;
-        this.cut += (clamp(-drift, -300, 300) - this.cut) * 0.2;
+        const lateral = (p.x - s.x) * -cross.nz + (p.z - s.z) * cross.nx;
+        if (steer) {
+          // (the drift: where it would land, sideways, against where the aircraft is; flown that far upwind of the line)
+          const drift = (p.x - ac.pos.x) * -cross.nz + (p.z - ac.pos.z) * cross.nx;
+          this.cut += (clamp(-drift, -300, 300) - this.cut) * 0.2;
+        }
         // (along the pass, the predicted point at the cross: let go, if settled on the pass, at its height,
         // wings level and on the line; otherwise round again)
         const e = (p.x - s.x) * cross.nx + (p.z - s.z) * cross.nz;
-        const lateral = (p.x - s.x) * -cross.nz + (p.z - s.z) * cross.nx;
+        this.lastE = e;
         const settled = Math.abs(ac.pos.y - cross.y) < 25 && Math.abs(t.bank) < 10 && Math.abs(lateral) < 15;
-        if (e >= 0 && e < 8 && settled && drop()) this.released = true;
+        if (e >= -0.3 && e < 3 && settled && drop()) this.released = true;
       }
     }
     if (past > this.shape.after - DROP_CIRCLE) {
