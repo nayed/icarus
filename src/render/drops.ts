@@ -117,6 +117,7 @@ export class DropScene {
   private readonly canopyGeo = forShader(canopy());
   private readonly shown = new Map<Parcel, Shown>();
   private readonly axis = new THREE.Vector3();
+  private readonly air = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
 
   constructor(readonly sites: readonly DropSite[], ldr: boolean) {
@@ -144,10 +145,11 @@ export class DropScene {
   }
 
   /**
-   * One frame: smoke at cabin `smoking` (an index into the sites, or -1), the parcels where they are, the
-   * windows lit in the dark (`night` 0..1), all drawn for a camera at `cam`; the air moves at `wind`.
+   * One frame: smoke at cabin `smoking` (an index into the sites, or -1), carried by `wind` (the air
+   * there), the parcels where they are, in the air `windAt` gives where each is, the windows lit in the
+   * dark (`night` 0..1), all drawn for a camera at `cam`.
    */
-  update(dt: number, parcels: readonly Parcel[], smoking: number, wind: THREE.Vector3, night: number, cam: THREE.Vector3): void {
+  update(dt: number, parcels: readonly Parcel[], smoking: number, wind: THREE.Vector3, windAt: (x: number, y: number, z: number, out: THREE.Vector3) => THREE.Vector3, night: number, cam: THREE.Vector3): void {
     this.mat.uniforms.uNav.value.set(0, 0, night, 0);
     // smoke: a small pot puffing six times a second, each puff rising, then bending away with the wind:
     // a thin plume, lighter than the search's signal canister
@@ -178,7 +180,8 @@ export class DropScene {
     }
     this.smoke.end();
 
-    // the parcels
+    // the parcels, each in the air where it is
+    const air = this.air;
     for (const p of parcels) {
       let s = this.shown.get(p);
       if (!s) {
@@ -196,17 +199,18 @@ export class DropScene {
       }
       s.group.position.set(p.x, p.y + 0.28, p.z);
       const open = canopyOpen(p);
+      if (p.landed && s.laid) continue;
+      if (p.landed || open > 0) windAt(p.x, p.y, p.z, air);
       if (p.landed) {
         // down: the bundle sits, the canopy lies collapsed flat on the ground downwind of it as the
         // wind was when it came down (laid once: the gusts after do not move it)
-        if (s.laid) continue;
         s.laid = true;
         s.bundle.quaternion.identity();
-        const wl = Math.hypot(wind.x, wind.z) || 1;
+        const wl = Math.hypot(air.x, air.z) || 1;
         s.canopy.quaternion.identity();
-        s.canopy.rotation.set(0, Math.atan2(wind.x, wind.z), 0);
+        s.canopy.rotation.set(0, Math.atan2(air.x, air.z), 0);
         s.canopy.scale.set(0.85, 0.05, 1.2);
-        s.canopy.position.set((wind.x / wl) * 4, -0.25, (wind.z / wl) * 4);
+        s.canopy.position.set((air.x / wl) * 4, -0.25, (air.z / wl) * 4);
         s.canopy.visible = true;
       } else if (open <= 0) {
         // falling free: the bundle tumbles, the canopy still packed
@@ -214,7 +218,7 @@ export class DropScene {
         s.canopy.visible = false;
       } else {
         // under the canopy: it rides above the bundle, trailing the air the bundle moves through
-        this.axis.set(wind.x - p.vx, wind.y - p.vy, wind.z - p.vz);
+        this.axis.set(air.x - p.vx, air.y - p.vy, air.z - p.vz);
         if (this.axis.lengthSq() < 1e-6) this.axis.copy(this.up);
         this.axis.normalize();
         s.canopy.quaternion.setFromUnitVectors(this.up, this.axis);

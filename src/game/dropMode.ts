@@ -37,6 +37,8 @@ export class SupplyDrop extends GameMode {
   private predictedAt = -1;
   private endAt = -1;
   private readonly w = new THREE.Vector3();
+  /** the air at a point now, gusts and all (the parcels' canopies trail it) */
+  private readonly windAt = (x: number, y: number, z: number, out: THREE.Vector3) => this.app.env.wind(x, y, z, this.app.simTime, out);
 
   begin(): void {
     const app = this.app;
@@ -105,7 +107,7 @@ export class SupplyDrop extends GameMode {
       // (smoke at the cabin being flown to, in the wind there; frozen while paused)
       const c = this.run.sites[Math.min(this.next, this.run.sites.length - 1)];
       app.env.wind(c.x, c.y + 10, c.z, app.simTime, this.w);
-      this.scene.update(app.state === 'flying' ? dt : 0, this.parcels.map((f) => f.p), this.next < this.run.sites.length ? this.next : -1, this.w, night, app.world.camera.position);
+      this.scene.update(app.state === 'flying' ? dt : 0, this.parcels.map((f) => f.p), this.next < this.run.sites.length ? this.next : -1, this.w, this.windAt, night, app.world.camera.position);
     }
     // Arcade: where a parcel would come down, near the cabin being flown to
     this.aimPoint = null;
