@@ -33,8 +33,11 @@ export interface ModeMap {
    * sea level, and the strips in reach (indices into STRIPS)
    */
   reach?: { x: number; z: number; r: number; strips: readonly number[] };
-  /** the supply run: its cabins' crosses and passes (deg), the one being flown to, and where parcels came down */
-  drop?: { sites: readonly { x: number; z: number; heading: number }[]; next: number; down: readonly { x: number; z: number }[] };
+  /**
+   * the supply run: its cabins' crosses and passes (deg), how long a pass's run-in is (m), the cabin
+   * being flown to, and where parcels came down
+   */
+  drop?: { sites: readonly { x: number; z: number; heading: number }[]; runIn: number; next: number; down: readonly { x: number; z: number }[] };
 }
 
 /** Canvas position of the world point (x, z). */
@@ -215,14 +218,14 @@ export function drawSearch(c: CanvasRenderingContext2D, v: ChartView, s: NonNull
 
 /**
  * The supply run: each cabin a small square, numbered (the ones supplied dim, the next in the accent with
- * its run-in dashed up to it, 3 km into the wind), and a white dot where each parcel came down.
+ * its run-in dashed up to it, into the wind), and a white dot where each parcel came down.
  */
 export function drawDrop(c: CanvasRenderingContext2D, v: ChartView, d: NonNullable<ModeMap['drop']>, labels = false): void {
   c.save();
   const n = d.sites[d.next];
   if (n) {
     const [dx, dz] = headingDir(n.heading);
-    const [ax, ay] = toScreen(v, n.x - dx * 3000, n.z - dz * 3000);
+    const [ax, ay] = toScreen(v, n.x - dx * d.runIn, n.z - dz * d.runIn);
     const [bx, by] = toScreen(v, n.x, n.z);
     c.beginPath();
     c.moveTo(ax, ay);

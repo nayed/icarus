@@ -5,7 +5,7 @@
 // now would come down. Graded on how near each came to its cross, and the time (gradeDrop).
 import * as THREE from 'three';
 import { GameMode, type ModeHud } from './gameMode.ts';
-import { dropPar, type DropRun } from './drop.ts';
+import { PASS, dropPar, type DropRun } from './drop.ts';
 import { formatTime, gradeDrop, parcelScore } from './grading.ts';
 import { placeInAir } from '../sim/scenarios.ts';
 import { dropParcel, predictFall, predictLanding, stepParcel, type Parcel, type ParcelWorld } from '../sim/parcel.ts';
@@ -154,6 +154,7 @@ export class SupplyDrop extends GameMode {
       map: {
         drop: {
           sites: sites.map((c) => ({ x: c.x, z: c.z, heading: c.heading })),
+          runIn: PASS.before,
           next: this.next,
           down: this.parcels.filter((f) => f.p.landed).map((f) => ({ x: f.p.x, z: f.p.z })),
         },
