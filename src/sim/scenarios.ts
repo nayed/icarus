@@ -1393,7 +1393,7 @@ export class DropPilot {
       if (steer) this.predictAt = ac.time;
       // (onto level ground at the cross's height, where it is meant to come down: the drift of the
       // moment over the real ground swings with the ground under wherever it would land)
-      const p = predictLanding(ac.pos, ac.vel, { meanWind: this.world.meanWind, ground: () => s.y });
+      const p = predictLanding(ac.pos, ac.vel, { meanWind: (x, y, z, o) => this.world.meanWind(x, y, z, o), ground: () => s.y });
       // (a fall that never came down in the prediction is nothing to go by)
       if (p.landed) {
         const lateral = (p.x - s.x) * -cross.nz + (p.z - s.z) * cross.nx;
