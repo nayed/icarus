@@ -1,7 +1,7 @@
 // A supply parcel under a small parachute, dropped from the aircraft: it falls free for a moment, the
 // static line pulls the canopy open, and it sinks at about 6 m/s, drifting with the wind (gusts and
 // all), to the ground or the water. predictLanding() flies the same fall ahead in the mean wind: where
-// a parcel dropped now would come down (the aiming aid).
+// a parcel dropped now would come down (the aiming aid); predictFall() where a falling one will.
 import * as THREE from 'three';
 import type { SimEnv } from './aircraft.ts';
 import type { SurfaceSample } from '../world/clipmap.ts';
@@ -95,17 +95,32 @@ const SINK = ((k: number, dt: number) => (G * k * dt + Math.sqrt((G * k * dt) **
 /** settled under the canopy by then (s): the throw and the opening have died out */
 const SETTLED = PARCEL.staticLine + PARCEL.opening + 2;
 
+/** Where a fall flown ahead came down: its point, its time since the drop, on the water or not. */
+export interface Landing {
+  x: number;
+  z: number;
+  t: number;
+  onWater: boolean;
+  /** false: still falling after an hour (from higher than anything here flies); the point is where it had got to */
+  landed: boolean;
+}
+
 /**
- * Where a parcel dropped now from `pos` at `vel` would come down, in the mean wind: its point, how
- * long it takes, and whether that is on the water (`landed` false: still falling after an hour, from
- * higher than anything here flies, and the point is where it had got to). The throw and the opening are flown in steps of
- * 1/30 s; then, settled under the canopy, it moves with the air and sinks through it at SINK, in steps
- * as long as a second high up and shorter near the ground: a twentieth of the cost of 1/30 s steps
- * all the way, and nearer the fall stepParcel() flies.
+ * Where a parcel dropped now from `pos` at `vel` would come down, in the mean wind (predictFall).
  */
-export function predictLanding(pos: { x: number; y: number; z: number }, vel: { x: number; y: number; z: number }, world: ParcelWorld): { x: number; z: number; t: number; onWater: boolean; landed: boolean } {
-  const p = dropParcel(pos, vel);
-  for (let i = 0; i < 4000; i++) {
+export function predictLanding(pos: { x: number; y: number; z: number }, vel: { x: number; y: number; z: number }, world: ParcelWorld): Landing {
+  return predictFall(dropParcel(pos, vel), world);
+}
+
+/**
+ * Where parcel `from`, falling, will come down in the mean wind (it is left as it is). The throw and the
+ * opening are flown in steps of 1/30 s; then, settled under the canopy, it moves with the air and sinks
+ * through it at SINK, in steps as long as a second high up and shorter near the ground: a twentieth of
+ * the cost of 1/30 s steps all the way, and nearer the fall stepParcel() flies.
+ */
+export function predictFall(from: Parcel, world: ParcelWorld): Landing {
+  const p = { ...from };
+  for (let i = 0; i < 4000 && !p.landed; i++) {
     world.meanWind(p.x, p.y, p.z, _w);
     const g = world.ground(p.x, p.z);
     const water = g < SEA_LEVEL ? SEA_LEVEL : -Infinity;

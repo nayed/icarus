@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canopyOpen, dropParcel, predictLanding, stepParcel, PARCEL } from '../src/sim/parcel.ts';
+import { canopyOpen, dropParcel, predictFall, predictLanding, stepParcel, PARCEL } from '../src/sim/parcel.ts';
 import { dropRun, makeRig, SIM_DT } from '../src/sim/scenarios.ts';
 import type { FlightModel } from '../src/sim/aircraft.ts';
 import { terrainHeight } from '../src/world/terrain.ts';
@@ -69,6 +69,25 @@ describe('supply parcel', () => {
     }
     const g = fall(270, 6, 90, 0.6);
     expect(Math.hypot(g.pred.x - g.p.x, g.pred.z - g.p.z)).toBeLessThan(40);
+  });
+
+  it('predicts where a parcel already falling will come down', () => {
+    const env = makeRig('assisted').env;
+    env.gustiness = 0;
+    env.setWind(220, 8);
+    env.follow(AT.x, AT.z);
+    const p = dropParcel(AT, { x: 40, y: 0, z: 0 });
+    const world = { meanWind: (x: number, y: number, z: number, o: import('three').Vector3) => env.meanWind(x, y, z, o), ground: (x: number, z: number) => terrainHeight(x, z, 6) };
+    for (const t of [0.5, 1.5, 8]) {
+      while (p.t < t) stepParcel(p, SIM_DT, env, p.t);
+      const ahead = predictFall(p, world);
+      expect(p.landed, 'left as it is').toBe(false);
+      const q = { ...p };
+      while (!q.landed) stepParcel(q, SIM_DT, env, q.t);
+      expect(Math.hypot(ahead.x - q.x, ahead.z - q.z), `from ${t} s`).toBeLessThan(3);
+    }
+    while (!p.landed) stepParcel(p, SIM_DT, env, p.t);
+    expect(predictFall(p, world)).toMatchObject({ x: p.x, z: p.z, landed: true });
   });
 
   it('says when the predicted fall never came down (from far higher than anything flies)', () => {

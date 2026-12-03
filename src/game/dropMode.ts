@@ -8,7 +8,7 @@ import { GameMode, type ModeHud } from './gameMode.ts';
 import { dropPar, type DropRun } from './drop.ts';
 import { formatTime, gradeDrop, parcelScore } from './grading.ts';
 import { placeInAir } from '../sim/scenarios.ts';
-import { dropParcel, predictLanding, stepParcel, type Parcel } from '../sim/parcel.ts';
+import { dropParcel, predictFall, predictLanding, stepParcel, type Parcel, type ParcelWorld } from '../sim/parcel.ts';
 import { AIR_SPEED } from '../world/airStart.ts';
 import { terrainHeight } from '../world/terrain.ts';
 import { elevationDeg } from '../world/celestial.ts';
@@ -37,6 +37,8 @@ export class SupplyDrop extends GameMode {
   private predictedAt = -1;
   private endAt = -1;
   private readonly w = new THREE.Vector3();
+  /** what a parcel's fall flown ahead goes by: the mean wind and the ground */
+  private readonly world: ParcelWorld = { meanWind: (x, y, z, o) => this.app.env.meanWind(x, y, z, o), ground: (x, z) => terrainHeight(x, z, 6) };
   /** the air at a point now, gusts and all (the parcels' canopies trail it) */
   private readonly windAt = (x: number, y: number, z: number, out: THREE.Vector3) => this.app.env.wind(x, y, z, this.app.simTime, out);
 
@@ -96,6 +98,13 @@ export class SupplyDrop extends GameMode {
   private finish(): void {
     const app = this.app;
     this.endAt = app.simTime;
+    // (a parcel still falling at the end, at three times par or in a crash, counts where it will come down)
+    for (const f of this.parcels) {
+      if (f.p.landed) continue;
+      const l = predictFall(f.p, this.world);
+      const s = this.run.sites[f.cabin];
+      if (l.landed) this.down[f.cabin] = { dist: Math.hypot(l.x - s.x, l.z - s.z), onWater: l.onWater };
+    }
     this.result = gradeDrop({ parcels: this.down, seconds: app.simTime, par: this.par, crashed: app.ac.crashed, crashReason: app.ac.crashReason });
   }
 
@@ -117,7 +126,7 @@ export class SupplyDrop extends GameMode {
         // (ten times a second; not every frame while there is no mark)
         if (app.simTime - this.predictedAt > 0.1) {
           this.predictedAt = app.simTime;
-          const p = predictLanding(app.ac.pos, app.ac.vel, { meanWind: (x, y, z, o) => app.env.meanWind(x, y, z, o), ground: (x, z) => terrainHeight(x, z, 6) });
+          const p = predictLanding(app.ac.pos, app.ac.vel, this.world);
           // (no mark for a fall that never came down in the prediction: its point is in mid-air)
           this.lastAim = p.landed ? { x: p.x, y: Math.max(0, terrainHeight(p.x, p.z, 6)), z: p.z } : null;
         }

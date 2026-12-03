@@ -245,7 +245,8 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   - Graded on how near each parcel came down to its cross (80 %: full marks within 5 m, 85 at 15 m,
     60 at 30 m, nothing past 150 m or in the water, averaged over the three) and the time against
     par (20 %: the run's way at 42 m/s and a minute and a half a cabin). It ends with the last parcel
-    down, or at three times par.
+    down, or at three times par (a parcel still falling then, or in a crash, counts where its fall
+    flown ahead comes down).
 - Arcade: rate-command attitude, protected stall. Assisted: real aerodynamics with auto-trim, turn
   coordination, wing leveller and stall protection. Simulation: raw aerodynamics with no protections
   (propeller torque, P-factor and adverse yaw are left for the pilot).
