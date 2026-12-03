@@ -4,7 +4,7 @@ import { dropRun, makeRig, SIM_DT } from '../src/sim/scenarios.ts';
 import type { FlightModel } from '../src/sim/aircraft.ts';
 import { terrainHeight } from '../src/world/terrain.ts';
 import { STRIPS, headingDir } from '../src/world/params.ts';
-import { CABIN_OFF, PASS, drift, passBack, pickDropRun } from '../src/game/drop.ts';
+import { CABIN_OFF, DROP_GUST, PASS, drift, passBack, pickDropRun } from '../src/game/drop.ts';
 import { seededRandom } from '../src/game/search.ts';
 import { forestAt } from '../src/world/forest.ts';
 import { MAX_AIR_Y } from '../src/world/airStart.ts';
@@ -230,15 +230,15 @@ describe('supply runs flown by the autopilot', () => {
     }
     expect(r.minAgl, at).toBeGreaterThan(30);
   });
-  // (in gusts, as the game always flies: as safe, but the gusts during the fall move the parcel, the more
-  // the stronger the wind; measured over 72 runs: within 14 m at 4 m/s, 33 m at 10 m/s, 79 m at 15 m/s)
+  // (in a supply run's gusts, as the game flies it: as safe, but the gusts during the fall move the parcel,
+  // the more the stronger the wind; measured over 72 runs: within 6 m at 4 m/s, 11 m at 10 m/s, 23 m at 15 m/s)
   it.each([
-    ['assisted', 40, 4, 2, 3, 15],
-    ['simulation', 220, 10, 2, 3, 30],
-    ['arcade', 200, 15, 4, 1, 40],
+    ['assisted', 40, 4, 2, 3, 8],
+    ['simulation', 220, 10, 2, 3, 15],
+    ['arcade', 200, 15, 4, 1, 30],
   ] as [FlightModel, number, number, number, number, number][])('in gusts: %s, wind from %i° at %i m/s, run %i, %i cabins: safely, each parcel within %i m', (model, from, speed, seed, n, near) => {
     const run = pickDropRun(from, speed, seededRandom(seed));
-    const r = dropRun(model, run.start, run.sites.slice(0, n), PASS, { from, speed }, 0.6);
+    const r = dropRun(model, run.start, run.sites.slice(0, n), PASS, { from, speed }, DROP_GUST);
     const at = JSON.stringify({ run, r });
     expect(r.crashed, at).toBe(false);
     expect(r.parcels.length, at).toBe(n);

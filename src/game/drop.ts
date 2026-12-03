@@ -18,6 +18,11 @@ import { OFF_WIND } from './search.ts';
  * it to `after` past it, `side` either side, and from `lineup` further out (room to line up on it)
  */
 export const PASS = { height: 120, before: 3000, after: 1000, lineup: 1200, side: 100, step: 100, clear: 60 };
+/**
+ * how gusty the air is on a supply run (WorldEnv.gustiness): gentler than the game's (GUSTINESS), as
+ * the gusts during a parcel's fall move it where no drop can allow for them
+ */
+export const DROP_GUST = 0.2;
 /** no cabin within this of an airstrip (m) */
 const STRIP_AWAY = 2500;
 /** the next cabin this far on (m) */

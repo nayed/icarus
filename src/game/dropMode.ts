@@ -1,11 +1,11 @@
 // Supply drop: a parcel each for three cabins on the fjell with no strip near them (App.startSession
 // draws them, pickDropRun). Fly to each, down its run-in into the wind, and drop (Space, in the air) so
 // the parcel comes down on the white cross: it falls free, its canopy opens, and it drifts with the
-// wind on the way down (the smoke at the cabin shows the wind). Arcade marks where a parcel dropped
+// wind on the way down (the smoke at the cabin shows the wind; its gusts are gentler than elsewhere). Arcade marks where a parcel dropped
 // now would come down. Graded on how near each came to its cross, and the time (gradeDrop).
 import * as THREE from 'three';
 import { GameMode, type ModeHud } from './gameMode.ts';
-import { PASS, dropPar, type DropRun } from './drop.ts';
+import { DROP_GUST, PASS, dropPar, type DropRun } from './drop.ts';
 import { formatTime, gradeDrop, parcelScore } from './grading.ts';
 import { placeInAir } from '../sim/scenarios.ts';
 import { dropParcel, predictFall, predictLanding, stepParcel, type Parcel, type ParcelWorld } from '../sim/parcel.ts';
@@ -23,6 +23,7 @@ const LIMIT = 3;
 
 export class SupplyDrop extends GameMode {
   readonly kind = 'drop' as const;
+  override readonly gustiness = DROP_GUST;
   readonly run: DropRun = this.app.dropRun!;
   readonly par = dropPar(this.run);
   /** the cabin a parcel goes to next (index), or the count once all are dropped */

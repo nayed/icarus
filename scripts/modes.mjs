@@ -503,7 +503,7 @@ if (want('glide')) {
 if (want('drop')) {
   // supply drop: the cabins and the HUD, Space refused far from a cabin, Arcade's mark where a parcel would
   // come down, and the autopilot flying the run: each parcel near its cross; Retry keeps the run, but
-  // not after the wind changed
+  // not after the wind changed; the air gentler than in the other modes
   const seed = 5;
   console.log(`\n== supply drop (run ${seed}): three cabins, a parcel each, autopilot`);
   await open('drop', `&seed=${seed}`);
@@ -557,6 +557,13 @@ if (want('drop')) {
   await page.evaluate(() => window.__icarus.session.autoDrop());
   const near = await fly(async (st) => !!st.hud?.mark || !!st.r, 600);
   check(!!near?.hud?.mark, `Arcade marks where a parcel would land: ${near?.hud?.mark ? `${Math.round(near.hud.target.dist)} m from cabin 1` : 'no mark'}`);
+  // gentler gusts on a supply run, and the game's again in the next mode
+  const gusts = await page.evaluate(() => {
+    const drop = window.app.env.gustiness;
+    window.__icarus.session.start('free', 'air', 'assisted');
+    return { drop, free: window.app.env.gustiness };
+  });
+  check(gusts.drop > 0 && gusts.drop < gusts.free, `gusts gentler on a supply run (${gusts.drop}) than in free flight after it (${gusts.free})`);
 }
 
 const ok = report(problems) && failures === 0;

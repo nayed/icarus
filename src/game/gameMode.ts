@@ -5,6 +5,7 @@ import type { App } from '../app.ts';
 import type { ModeResult } from './grading.ts';
 import type { ModeMap } from '../ui/chart.ts';
 import type { Action } from '../input/controls.ts';
+import { GUSTINESS } from '../sim/environment.ts';
 
 export type ModeKind = 'free' | 'rings' | 'landing' | 'search' | 'glide' | 'drop' | 'attract';
 
@@ -25,6 +26,8 @@ export interface ModeHud {
 
 export abstract class GameMode {
   abstract readonly kind: ModeKind;
+  /** how gusty the air is while this mode is flown (WorldEnv.gustiness, set as it starts) */
+  readonly gustiness: number = GUSTINESS;
   result: ModeResult | null = null;
   protected prompt = '';
   protected promptTone: 'info' | 'warn' | 'good' = 'info';

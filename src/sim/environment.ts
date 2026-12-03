@@ -7,6 +7,9 @@ import { STRIPS, SEA_LEVEL, headingDir } from '../world/params.ts';
 import { vnoise } from '../world/noise.ts';
 import { terrainHeight } from '../world/terrain.ts';
 
+/** how gusty the air is in the game (WorldEnv.gustiness), unless a mode says otherwise (GameMode.gustiness) */
+export const GUSTINESS = 0.6;
+
 const STRIP_FRAMES = STRIPS.map((s) => ({ s, d: headingDir(s.heading) }));
 
 /** Runway-local coordinates: along (from centre, + towards heading) and across (+ right). */
@@ -30,8 +33,8 @@ export class WorldEnv implements SimEnv {
   readonly waves = new WaveSet();
   /** wind the air moves towards (m/s), at 200 m above ground */
   readonly baseWind = new THREE.Vector3(3.6, 0, -1.7);
-  /** 0 = steady, 1 = full gusts and terrain turbulence */
-  gustiness = 0.6;
+  /** 0 = steady, 1 = full gusts and terrain turbulence (the game sets each mode's: GameMode.gustiness) */
+  gustiness = GUSTINESS;
 
   constructor(cfg: ClipmapConfig) {
     this.clip = makeClipState(cfg, 0, 0);

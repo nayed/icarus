@@ -334,6 +334,7 @@ export class App {
     this.ac.onTouchdown = null;
     this.track.reset();
     this.session = createMode(this, kind, start);
+    this.env.gustiness = this.session.gustiness;
     this.session.begin();
     // a new spot re-bakes the terrain around the camera: do not read that as the GPU being slow
     this.world.scaler.hold(1);

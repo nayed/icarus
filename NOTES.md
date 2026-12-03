@@ -229,8 +229,9 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   the static line opens its canopy, and it sinks at 6 m/s, drifting with the wind (gusts and all:
   `src/sim/parcel.ts`): from 120 m at 75 kt it carries some 50 m on and comes down in 20 s, and every
   m/s of wind across the pass drifts it about 20 m. The gusts while it falls move it too, the more the
-  stronger the wind: in a gusty 15 m/s wind, a drop that would be on the cross in the mean wind comes
-  down some 20 m off (and as much as 80). Orange smoke beside the cabin being flown to shows
+  stronger the wind, so a supply run's air is gentler than the other modes' (a third as gusty,
+  `DROP_GUST`): in a 15 m/s wind, a drop that would be on the cross in the mean wind comes down some
+  7 m off (and as much as 22). Orange smoke beside the cabin being flown to shows
   the wind. Arcade marks on the HUD where a parcel dropped now would come down (the same fall flown
   ahead in the mean wind, ten times a second: the throw and the opening in fine steps, then moving
   with the air under the settled canopy in steps of up to a second, about half a millisecond from the
@@ -373,8 +374,8 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   from the strips, passes into the wind clear of the ground as far either side as a parcel drifts, the
   cabins 3–7 km apart, the start clear and heading for the first, different each time, a new run 5 km
   from the last), the autopilot flying whole runs with each model and single cabins in 10 and 15 m/s
-  (each parcel within 10 m of its cross), and in gusts as the game flies (safely, each parcel within
-  15 m at 4 m/s, 30 m at 10 m/s, 40 m at 15 m/s), and the supply run's grade; and
+  (each parcel within 10 m of its cross), and in a supply run's gusts (safely, each parcel within
+  8 m at 4 m/s, 15 m at 10 m/s, 30 m at 15 m/s), and the supply run's grade; and
   best runs (kept, ranked, per circuit and per search, unreadable storage).
 - Keyboard flight tests (real key events, from the coastal strip), all three models:
   - runway rest ≤ 0.16 mm drift in 10 s
@@ -434,17 +435,19 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     the last 60 m (that ballooned it, and it reached the flare slow).
     Its technique, not the starts: water without power is the harder choice for a pilot too
   - supply drop, from a seeded run in the default wind: the HUD points to cabin 1 and the map shows the
-    three; Space far from a cabin is refused; the autopilot flies the run in the game's gusts (S, 100:
-    the parcels 6, 3 and 2 m from their crosses, 12:24 against a par of 15:00), with no aiming mark
-    outside Arcade; Retry keeps the cabins, and Restart after the wind changed draws new ones for it;
-    in Arcade the mark shows near the first cabin. In sweeps of 6 runs in each of four winds (2–15 m/s) with each model
-    (`scripts/scratch/dropsweep.sh`), in steady air and in gusts (as the game always flies), the
-    autopilot flew all 144 without a crash, no lower than 50 m above the ground, in 12–21 minutes
-    (longest into a strong wind). In steady air its 216 parcels came down 1 m from their crosses
-    (median), all within 10.6 m (six over 10 m at 15 m/s, off to the side). In gusts the gusts during
-    the fall move them, the more the stronger the wind, and much the same with each model: 2 m off
-    (median; all within 4 m) at 2 m/s, 5.5 m (14 m) at 4 m/s, 11 m (33 m) at 10 m/s, 21 m (79 m) at
-    15 m/s
+    three; Space far from a cabin is refused; the autopilot flies the run in a supply run's gusts (S,
+    100: the parcels 1 m from each cross, 12:25 against a par of 15:00), with no aiming mark outside
+    Arcade; Retry keeps the cabins, and Restart after the wind changed draws new ones for it; in
+    Arcade the mark shows near the first cabin; the gusts are gentler than in a free flight after it.
+    In sweeps of 6 runs in each of four winds (2–15 m/s) with each model
+    (`scripts/scratch/dropsweep.sh`), in steady air and in gusts (a supply run's, and the other
+    modes', three times as strong), the autopilot flew all 216 without a crash, no lower than 50 m
+    above the ground, in 12–21 minutes (longest into a strong wind). In steady air its 216 parcels
+    came down 1 m from their crosses (median), all within 10.6 m (six over 10 m at 15 m/s, off to the
+    side). In gusts the gusts during the fall move them, the more the stronger the wind, and much the
+    same with each model: in a supply run's, 0.7 m off (median; all within 1.4 m) at 2 m/s, 1.7 m
+    (5.8 m) at 4 m/s, 3.5 m (10.8 m) at 10 m/s, 7 m (22 m) at 15 m/s; in the other modes' they were
+    2 m (3.8 m), 5.5 m (14 m), 11 m (33 m) and 21 m (79 m), which is why a supply run's air is gentler
 - UI flow (menu → Enter → pause → slider → resume → results → menu, and I for the controls in the menu
   and in flight) at 1920×1080 and 390×844, with the circuits and searches panes (tiles, best runs,
   Back on a phone) and a search started from the menu in its own time and wind, the next flight back in
