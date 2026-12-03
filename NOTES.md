@@ -228,7 +228,9 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   `src/sim/parcel.ts`): from 120 m at 75 kt it carries some 50 m on and comes down in 20 s, and every
   m/s of wind across the pass drifts it about 20 m. Orange smoke beside the cabin being flown to shows
   the wind. Arcade marks on the HUD where a parcel dropped now would come down (the same fall flown
-  ahead in the mean wind); Assisted and Simulation judge it by eye.
+  ahead in the mean wind, ten times a second: the throw and the opening in fine steps, then moving
+  with the air under the settled canopy in steps of up to a second, about half a millisecond from the
+  pass's height, under 2 ms from a kilometer up); Assisted and Simulation judge it by eye.
   - The cabins stand on dry, fairly flat open ground with no trees within 80 m (open ground is rare
     below the treeline, so they are mostly on the fjell, 450–950 m up), 2.5 km or more from any strip,
     each with a pass 120 m above it into the wind: within 70° in a light wind, more nearly into a
@@ -361,8 +363,8 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
   a strip about half the time where the wind allows one, never Hestskar; Vika and Vatne either way
   the wind allows, each way's final clear), a landing by the autopilot with each model on a strip
   (touching down on it), onto Vika and Vatne the other way, and on the water, and the engine-out grade;
-  the supply parcel (its fall, the canopy, its drift with the wind, and the predicted landing within a
-  few metres), supply runs in six winds up to 15 m/s (10 each: cabins on dry, flat open ground away
+  the supply parcel (its fall, the canopy, its drift with the wind, and the predicted landing within 3 m
+  of it), supply runs in six winds up to 15 m/s (10 each: cabins on dry, flat open ground away
   from the strips, passes into the wind clear of the ground as far either side as a parcel drifts, the
   cabins 3–7 km apart, the start clear and heading for the first, different each time, a new run 5 km
   from the last), the autopilot flying whole runs with each model and single cabins in 10 and 15 m/s

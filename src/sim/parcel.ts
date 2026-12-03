@@ -88,15 +88,41 @@ export interface ParcelWorld {
 }
 
 /**
- * Where a parcel dropped now from `pos` at `vel` would come down, in the mean wind (the fall flown
- * ahead in steps of `dt`): its point, how long it takes, and whether that is on the water.
+ * under the open canopy, it sinks through the air this fast once settled (m/s): 6 m/s, as stepParcel()
+ * holds it at the sim's step of 1/120 s (its drag k·v² = g·(1 + k·v·dt): 6.04)
  */
-export function predictLanding(pos: { x: number; y: number; z: number }, vel: { x: number; y: number; z: number }, world: ParcelWorld, dt = 1 / 30): { x: number; z: number; t: number; onWater: boolean } {
+const SINK = ((k: number, dt: number) => (G * k * dt + Math.sqrt((G * k * dt) ** 2 + 4 * k * G)) / (2 * k))(PARCEL.canopyDrag, 1 / 120);
+/** settled under the canopy by then (s): the throw and the opening have died out */
+const SETTLED = PARCEL.staticLine + PARCEL.opening + 2;
+
+/**
+ * Where a parcel dropped now from `pos` at `vel` would come down, in the mean wind: its point, how
+ * long it takes, and whether that is on the water. The throw and the opening are flown in steps of
+ * 1/30 s; then, settled under the canopy, it moves with the air and sinks through it at SINK, in steps
+ * as long as a second high up and shorter near the ground: a twentieth of the cost of 1/30 s steps
+ * all the way, and nearer the fall stepParcel() flies.
+ */
+export function predictLanding(pos: { x: number; y: number; z: number }, vel: { x: number; y: number; z: number }, world: ParcelWorld): { x: number; z: number; t: number; onWater: boolean } {
   const p = dropParcel(pos, vel);
   for (let i = 0; i < 4000; i++) {
     world.meanWind(p.x, p.y, p.z, _w);
     const g = world.ground(p.x, p.z);
-    if (advance(p, dt, _w, g, g < SEA_LEVEL ? SEA_LEVEL : -Infinity)) break;
+    const water = g < SEA_LEVEL ? SEA_LEVEL : -Infinity;
+    if (p.t < SETTLED) {
+      if (advance(p, 1 / 30, _w, g, water)) break;
+      continue;
+    }
+    const floor = Math.max(g, water);
+    const dt = THREE.MathUtils.clamp((p.y - floor) / 30, 1 / 30, 1);
+    p.x += _w.x * dt;
+    p.y += (_w.y - SINK) * dt;
+    p.z += _w.z * dt;
+    p.t += dt;
+    if (p.y <= floor) {
+      p.landed = true;
+      p.onWater = water > g;
+      break;
+    }
   }
   return { x: p.x, z: p.z, t: p.t, onWater: p.onWater };
 }

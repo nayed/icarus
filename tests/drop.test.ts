@@ -64,7 +64,7 @@ describe('supply parcel', () => {
   it('is predicted, in the mean wind, to within a few metres (gusts move it a little more)', () => {
     for (const [from, speed] of [[0, 0], [270, 4], [0, 6], [200, 15]]) {
       const { p, pred } = fall(from, speed, 90);
-      expect(Math.hypot(pred.x - p.x, pred.z - p.z), `${from}/${speed}`).toBeLessThan(6);
+      expect(Math.hypot(pred.x - p.x, pred.z - p.z), `${from}/${speed}`).toBeLessThan(3);
       expect(pred.onWater).toBe(true);
     }
     const g = fall(270, 6, 90, 0.6);
