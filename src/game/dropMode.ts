@@ -29,7 +29,7 @@ export class SupplyDrop extends GameMode {
   next = 0;
   /** the parcels let go, with the cabin each was meant for, and where each came down (null: still falling) */
   readonly parcels: { p: Parcel; cabin: number }[] = [];
-  readonly down: ({ dist: number; onWater: boolean } | null)[] = [null, null, null];
+  readonly down: ({ dist: number; onWater: boolean } | null)[] = this.run.sites.map(() => null);
   private scene: DropScene | null = null;
   /** where a parcel dropped now would come down (Arcade), worked out ten times a second */
   private aimPoint: { x: number; y: number; z: number } | null = null;
