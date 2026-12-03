@@ -112,14 +112,20 @@ export class SupplyDrop extends GameMode {
     if (app.ac.model === 'arcade' && this.next < this.run.sites.length && !this.result) {
       const s = this.run.sites[this.next];
       if (Math.hypot(app.ac.pos.x - s.x, app.ac.pos.z - s.z) < IN_REACH + 500) {
-        if (app.simTime - this.predictedAt > 0.1 || !this.lastAim) {
+        // (ten times a second; not every frame while there is no mark)
+        if (app.simTime - this.predictedAt > 0.1) {
           this.predictedAt = app.simTime;
           const p = predictLanding(app.ac.pos, app.ac.vel, { meanWind: (x, y, z, o) => app.env.meanWind(x, y, z, o), ground: (x, z) => terrainHeight(x, z, 6) });
-          this.lastAim = { x: p.x, y: Math.max(0, terrainHeight(p.x, p.z, 6)), z: p.z };
+          // (no mark for a fall that never came down in the prediction: its point is in mid-air)
+          this.lastAim = p.landed ? { x: p.x, y: Math.max(0, terrainHeight(p.x, p.z, 6)), z: p.z } : null;
         }
         this.aimPoint = this.lastAim;
+        return;
       }
     }
+    // (out of reach: worked out afresh on coming back)
+    this.lastAim = null;
+    this.predictedAt = -1;
   }
 
   hud(): ModeHud {

@@ -97,12 +97,13 @@ const SETTLED = PARCEL.staticLine + PARCEL.opening + 2;
 
 /**
  * Where a parcel dropped now from `pos` at `vel` would come down, in the mean wind: its point, how
- * long it takes, and whether that is on the water. The throw and the opening are flown in steps of
+ * long it takes, and whether that is on the water (`landed` false: still falling after an hour, from
+ * higher than anything here flies, and the point is where it had got to). The throw and the opening are flown in steps of
  * 1/30 s; then, settled under the canopy, it moves with the air and sinks through it at SINK, in steps
  * as long as a second high up and shorter near the ground: a twentieth of the cost of 1/30 s steps
  * all the way, and nearer the fall stepParcel() flies.
  */
-export function predictLanding(pos: { x: number; y: number; z: number }, vel: { x: number; y: number; z: number }, world: ParcelWorld): { x: number; z: number; t: number; onWater: boolean } {
+export function predictLanding(pos: { x: number; y: number; z: number }, vel: { x: number; y: number; z: number }, world: ParcelWorld): { x: number; z: number; t: number; onWater: boolean; landed: boolean } {
   const p = dropParcel(pos, vel);
   for (let i = 0; i < 4000; i++) {
     world.meanWind(p.x, p.y, p.z, _w);
@@ -124,5 +125,5 @@ export function predictLanding(pos: { x: number; y: number; z: number }, vel: { 
       break;
     }
   }
-  return { x: p.x, z: p.z, t: p.t, onWater: p.onWater };
+  return { x: p.x, z: p.z, t: p.t, onWater: p.onWater, landed: p.landed };
 }

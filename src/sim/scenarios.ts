@@ -1387,15 +1387,18 @@ export class DropPilot {
       // (onto level ground at the cross's height, where it is meant to come down: the drift of the
       // moment over the real ground swings with the ground under wherever it would land)
       const p = predictLanding(ac.pos, ac.vel, { meanWind: this.world.meanWind, ground: () => s.y });
-      // (the drift: where it would land, sideways, against where the aircraft is; flown that far upwind of the line)
-      const drift = (p.x - ac.pos.x) * -cross.nz + (p.z - ac.pos.z) * cross.nx;
-      this.cut += (clamp(-drift, -300, 300) - this.cut) * 0.2;
-      // (along the pass, the predicted point at the cross: let go, if settled on the pass, at its height,
-      // wings level and on the line; otherwise round again)
-      const e = (p.x - s.x) * cross.nx + (p.z - s.z) * cross.nz;
-      const lateral = (p.x - s.x) * -cross.nz + (p.z - s.z) * cross.nx;
-      const settled = Math.abs(ac.pos.y - cross.y) < 25 && Math.abs(t.bank) < 10 && Math.abs(lateral) < 15;
-      if (e >= 0 && e < 8 && settled && drop()) this.released = true;
+      // (a fall that never came down in the prediction is nothing to go by)
+      if (p.landed) {
+        // (the drift: where it would land, sideways, against where the aircraft is; flown that far upwind of the line)
+        const drift = (p.x - ac.pos.x) * -cross.nz + (p.z - ac.pos.z) * cross.nx;
+        this.cut += (clamp(-drift, -300, 300) - this.cut) * 0.2;
+        // (along the pass, the predicted point at the cross: let go, if settled on the pass, at its height,
+        // wings level and on the line; otherwise round again)
+        const e = (p.x - s.x) * cross.nx + (p.z - s.z) * cross.nz;
+        const lateral = (p.x - s.x) * -cross.nz + (p.z - s.z) * cross.nx;
+        const settled = Math.abs(ac.pos.y - cross.y) < 25 && Math.abs(t.bank) < 10 && Math.abs(lateral) < 15;
+        if (e >= 0 && e < 8 && settled && drop()) this.released = true;
+      }
     }
     if (past > this.shape.after - DROP_CIRCLE) {
       if (!this.released) {

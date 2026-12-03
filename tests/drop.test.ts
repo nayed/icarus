@@ -70,6 +70,13 @@ describe('supply parcel', () => {
     const g = fall(270, 6, 90, 0.6);
     expect(Math.hypot(g.pred.x - g.p.x, g.pred.z - g.p.z)).toBeLessThan(40);
   });
+
+  it('says when the predicted fall never came down (from far higher than anything flies)', () => {
+    const world = { meanWind: (_x: number, _y: number, _z: number, o: import('three').Vector3) => o.set(0, 0, 0), ground: () => 0 };
+    expect(predictLanding({ x: 0, y: 2000, z: 0 }, { x: 40, y: 0, z: 0 }, world).landed).toBe(true);
+    const lost = predictLanding({ x: 0, y: 40000, z: 0 }, { x: 40, y: 0, z: 0 }, world);
+    expect(lost.landed).toBe(false);
+  });
 });
 
 describe('supply runs', () => {
