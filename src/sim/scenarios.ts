@@ -1432,9 +1432,10 @@ export class DropPilot {
 /**
  * A supply run flown by DropPilot from `start` (in the air at AIR_SPEED, as the mode places it), over
  * `sites` in turn, the parcels falling in the world's wind: where each came down (its distance from its
- * cross, and whether in the water), until the last is down (or a crash, or `limit` seconds).
+ * cross, and whether in the water), until the last is down (or a crash, or `limit` seconds: whole runs
+ * take up to 20 minutes).
  */
-export function dropRun(model: FlightModel, start: { x: number; y: number; z: number; heading: number }, sites: readonly DropTarget[], shape: PassShape, wind: { from: number; speed: number }, gust = 0, limit = 1200): { parcels: { dist: number; onWater: boolean }[]; crashed: boolean; crashReason: string; seconds: number; minAgl: number } {
+export function dropRun(model: FlightModel, start: { x: number; y: number; z: number; heading: number }, sites: readonly DropTarget[], shape: PassShape, wind: { from: number; speed: number }, gust = 0, limit = 1800): { parcels: { dist: number; onWater: boolean }[]; crashed: boolean; crashReason: string; seconds: number; minAgl: number } {
   const r = makeRig(model);
   r.env.gustiness = gust;
   r.env.setWind(wind.from, wind.speed);
