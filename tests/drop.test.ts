@@ -230,4 +230,22 @@ describe('supply runs flown by the autopilot', () => {
     }
     expect(r.minAgl, at).toBeGreaterThan(30);
   });
+  // (in gusts, as the game always flies: as safe, but the gusts during the fall move the parcel, the more
+  // the stronger the wind; measured over 72 runs: within 14 m at 4 m/s, 33 m at 10 m/s, 79 m at 15 m/s)
+  it.each([
+    ['assisted', 40, 4, 2, 3, 15],
+    ['simulation', 220, 10, 2, 3, 30],
+    ['arcade', 200, 15, 4, 1, 40],
+  ] as [FlightModel, number, number, number, number, number][])('in gusts: %s, wind from %i° at %i m/s, run %i, %i cabins: safely, each parcel within %i m', (model, from, speed, seed, n, near) => {
+    const run = pickDropRun(from, speed, seededRandom(seed));
+    const r = dropRun(model, run.start, run.sites.slice(0, n), PASS, { from, speed }, 0.6);
+    const at = JSON.stringify({ run, r });
+    expect(r.crashed, at).toBe(false);
+    expect(r.parcels.length, at).toBe(n);
+    for (const p of r.parcels) {
+      expect(p.onWater, at).toBe(false);
+      expect(p.dist, at).toBeLessThan(near);
+    }
+    expect(r.minAgl, at).toBeGreaterThan(30);
+  });
 });
