@@ -211,7 +211,8 @@ Menu: Enter flies. On the results card, Enter retries and Esc goes back to the m
   way (±40°), as high as a glide at three quarters of the glide ratio over the ground in this wind needs
   plus 60 m, with the ground 60 m below the straight glide in and 150 m below the start, and under the
   clouds; at least 5 km from the last start. Others may be in reach too: the choice is the pilot's.
-  Restart keeps the start.
+  Restart keeps the start, unless the wind was changed on the pause screen since: the landing's way
+  and the glide's reach were worked out for the wind it was placed in.
   - The maps show the glide range: a dashed ring for the water, as far as the height above the sea
     glides at 0.85 of the glide ratio, carried downwind for as long as that glide takes; the strips in
     reach, worked out the same way from the height above each, light up.
@@ -412,9 +413,9 @@ thresholds (green) and its ends (red): bright at dusk and at night, faint by day
     engine stops 5 s in at full throttle (under 40 rpm), the maps show the glide range with Vika in
     reach, and the autopilot glides down onto Vika's strip (B, 76, 8.6 km in 4:00), onto the water (B,
     70, 8.1 km in 3:40, after 1 skip) and onto Vika the other way, in from the northeast (B, 77, 7.8 km
-    in 4:44); Retry keeps the start. In a sweep of 16 starts in each of six winds (2–15 m/s, 310/7 for
-    Vatne the other way) with each model (`scripts/scratch`), the autopilot came down safely 286 times
-    in 288, every strip landing among them: the 2 others were on the water, one too hard, one the nose
+    in 4:44); Retry keeps the start, and Restart after the wind changed places a new one. In a sweep
+    of 16 starts in each of six winds (2–15 m/s, 310/7 for Vatne the other way) with each model
+    (`scripts/scratch`), the autopilot came down safely 286 times in 288, every strip landing among them: the 2 others were on the water, one too hard, one the nose
     dug in after a skip. Onto the water it puts down one notch of flaps for the last 60 m and the
     hold-off, high or not (with full flaps the round-out ran out of angle of attack): median touchdowns
     470–500 fpm in each model (Arcade's were 790). After it, flaps up and the bows held up, with the

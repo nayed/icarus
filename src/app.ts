@@ -114,7 +114,7 @@ export class App {
   /** the search, and this run of it: drawn anew for every start, a restart too (where they are is the point) */
   search: SearchId = 'boat';
   searchPlan: SearchPlan | null = null;
-  /** where the engine fails, and the landing it was placed for: a new one each time, a restart keeps it */
+  /** where the engine fails, and the landing it was placed for: a new one each time, a restart keeps it (in the same wind) */
   glideStart: GlideStart | null = null;
   /** the supply run's cabins and start: a new one each time, a restart keeps it (in the same wind) */
   dropRun: DropRun | null = null;
@@ -294,8 +294,8 @@ export class App {
    * spot, and `strip`, `water` or `air` chooses it. A ring run flies `course`, or the last one; a
    * search `search` (or the last one), with them somewhere new in it every time (`seed` pins where).
    * An engine-out flight starts somewhere new, well away from the last (`seed` pins it); a restart
-   * keeps it. So does a supply run, its cabins drawn for the menu's wind (new ones if the wind was
-   * changed since).
+   * keeps it. So does a supply run, its cabins drawn for the menu's wind. Either is drawn anew on a
+   * restart if the wind was changed since.
    */
   startSession(kind: ModeKind, start: StartPoint = this.sessionStart, opts: { strip?: number; water?: WaterStart; air?: AirStart; course?: CourseId; search?: SearchId; seed?: number; again?: boolean } = {}): void {
     if (opts.course) this.course = opts.course;
@@ -306,12 +306,13 @@ export class App {
       const last = opts.seed === undefined && this.searchPlan?.def.id === this.search ? this.searchPlan.spot : undefined;
       this.searchPlan = planSearch(this.search, { from: this.settings.windFrom, speed: this.settings.windSpeed }, rand, last);
     }
-    // (a restart keeps the run, unless the wind was changed since (the pause screen): its passes are into the old one)
+    // (a restart keeps a supply run or an engine-out start, unless the wind was changed since (the pause
+    // screen): the run's passes are into the old wind, and the glide's landing and reach were for it)
     const windMoved = (w: { from: number; speed: number }) => w.from !== this.settings.windFrom || w.speed !== this.settings.windSpeed;
     if (kind === 'drop' && (!opts.again || !this.dropRun || opts.seed !== undefined || windMoved(this.dropRun.wind))) {
       this.dropRun = pickDropRun(this.settings.windFrom, this.settings.windSpeed, rand, opts.seed !== undefined ? undefined : this.dropRun?.sites[0]);
     }
-    if (kind === 'glide' && (!opts.again || !this.glideStart || opts.seed !== undefined)) {
+    if (kind === 'glide' && (!opts.again || !this.glideStart || opts.seed !== undefined || windMoved(this.glideStart.wind))) {
       this.glideStart = pickGlideStart(this.settings.windFrom, this.settings.windSpeed, this.env.baseWind, rand, opts.seed !== undefined ? undefined : this.glideStart ?? undefined);
     }
     if ((kind === 'free' && start === 'runway') || kind === 'landing') {

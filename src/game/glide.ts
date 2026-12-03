@@ -51,6 +51,8 @@ export interface GlideStart {
   heading: number;
   /** the landing it was placed for (one of possibly several in reach) */
   target: GlideTarget;
+  /** the wind it was placed for (deg, m/s): the landing's way and the glide's reach are for it */
+  wind: { from: number; speed: number };
 }
 
 /** the final: 2 km, begun 240 m above the aim point (about 7°: steeper than the glide, so there is height to spare) */
@@ -173,9 +175,9 @@ export function pickGlideStart(windFrom: number, windSpeed: number, wind: { x: n
     if (!clear) continue;
     const toKey = (Math.atan2(t.key.x - x, -(t.key.z - z)) * 180) / Math.PI;
     const heading = (((toKey + (rand() * 2 - 1) * 40) % 360) + 360) % 360;
-    return { x: Math.round(x), y: Math.round(y), z: Math.round(z), heading: Math.round(heading), target: t };
+    return { x: Math.round(x), y: Math.round(y), z: Math.round(z), heading: Math.round(heading), target: t, wind: { from: windFrom, speed: windSpeed } };
   }
   // (never in practice: high over the sea off Vika, the coastal strip ahead)
   const t = stripTarget(0);
-  return { x: Math.round(t.key.x - 3000), y: 900, z: Math.round(t.key.z + 3000), heading: 45, target: t };
+  return { x: Math.round(t.key.x - 3000), y: 900, z: Math.round(t.key.z + 3000), heading: 45, target: t, wind: { from: windFrom, speed: windSpeed } };
 }

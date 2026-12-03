@@ -458,7 +458,8 @@ if (want('search')) {
 
 if (want('glide')) {
   // engine out: the engine coughs and stops a few seconds in, the throttle does nothing after, and the
-  // autopilot glides down to the landing the start was placed for
+  // autopilot glides down to the landing the start was placed for; Retry keeps the start, but not after
+  // the wind changed
   // (the third onto Vika the other way, in from the northeast: a wind from the southwest)
   for (const { seed, wind, way } of [{ seed: 7 }, { seed: 3 }, { seed: 7, wind: [220, 10], way: 225 }]) {
     console.log(`\n== engine out (start ${seed}${wind ? `, wind ${wind.join('/')}` : ''}): the engine stops, a glide down, autopilot`);
@@ -489,6 +490,14 @@ if (want('glide')) {
     const again = await page.evaluate(() => ({ state: window.__icarus.session.state(), s: window.__icarus.session.glideStart() }));
     check(again.state === 'flying' && again.s.x === gs.x && again.s.z === gs.z, `Retry keeps the start (${gs.x}, ${gs.z})`);
   }
+  // the wind changed (as on the pause screen): Restart places a new start for it
+  const before = await page.evaluate(() => window.__icarus.session.glideStart());
+  const turned = await page.evaluate(() => {
+    window.__icarus.flight.settings({ windFrom: 300, windSpeed: 6 });
+    window.app.restartSession();
+    return window.__icarus.session.glideStart();
+  });
+  check(turned.wind.from === 300 && turned.wind.speed === 6 && (turned.x !== before.x || turned.z !== before.z), `Restart after the wind changed (${before.wind.from}/${before.wind.speed} → 300/6): a new start (${turned.x}, ${turned.z}), for a ${turned.target.kind} landed ${turned.target.heading}°`);
 }
 
 if (want('drop')) {

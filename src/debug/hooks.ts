@@ -133,7 +133,7 @@ export function installDebugHooks(app: App): void {
         app.onSimStep.push(() => pilot.update(app.ac, app.env, inp, SIM_DT));
         return true;
       },
-      /** Where an engine-out flight starts, and the landing it was placed for. */
+      /** Where an engine-out flight starts, the landing it was placed for, and the wind it was placed in. */
       glideStart: () => (app.glideStart ? { ...app.glideStart } : null),
       /**
        * Fly the engine-out glide with the autopilot (input override), down to the landing it was
