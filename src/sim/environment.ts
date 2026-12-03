@@ -58,20 +58,28 @@ export class WorldEnv implements SimEnv {
     return SEA_LEVEL + waterHeight(this.waves, x, z, t, this.clip.cfg.s0);
   }
 
-  /** The wind without its gusts: the base wind through the boundary layer (what a forecast would say). */
-  meanWind(x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+  /**
+   * Sets `out` to the wind at (x, y, z) without its gusts: the base wind through a logarithmic boundary
+   * layer over the ground or the sea under it, whose height it returns (m). For meanWind() and wind().
+   */
+  private layer(x: number, y: number, z: number, out: THREE.Vector3): number {
     const ground = Math.max(terrainHeight(x, z, 4), SEA_LEVEL);
     const h = Math.max(y - ground, 0.3);
-    const prof = THREE.MathUtils.clamp(Math.log(h / 0.05) / Math.log(200 / 0.05), 0.3, 1.15);
-    return out.copy(this.baseWind).multiplyScalar(prof);
-  }
-
-  wind(x: number, y: number, z: number, t: number, out: THREE.Vector3): THREE.Vector3 {
-    const ground = Math.max(terrainHeight(x, z, 4), SEA_LEVEL);
-    const h = Math.max(y - ground, 0.3);
-    // logarithmic boundary layer
     const prof = THREE.MathUtils.clamp(Math.log(h / 0.05) / Math.log(200 / 0.05), 0.3, 1.15);
     out.copy(this.baseWind).multiplyScalar(prof);
+    return ground;
+  }
+
+  /** The wind without its gusts: the base wind through the boundary layer (what a forecast would say). */
+  meanWind(x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+    this.layer(x, y, z, out);
+    return out;
+  }
+
+  /** The wind: the mean wind (meanWind), and gusts on it. */
+  wind(x: number, y: number, z: number, t: number, out: THREE.Vector3): THREE.Vector3 {
+    const ground = this.layer(x, y, z, out);
+    const h = Math.max(y - ground, 0.3);
     const speed = this.baseWind.length();
     if (this.gustiness > 0 && speed > 0.2) {
       // gusts: slow 3-axis noise, stronger near terrain (mechanical turbulence in the mountains)
